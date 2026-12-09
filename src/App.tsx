@@ -54,6 +54,7 @@ function App() {
   const [selected, setSelected] = useState<Seat | null>(initial.seat)
   const [hovered, setHovered] = useState<Seat | null>(null)
   const [view, setView] = useState<'overview' | 'seat'>(initial.seat ? 'seat' : 'overview')
+  const [reset, setReset] = useState(0)
 
   useEffect(() => {
     writeUrl(venueId, selected)
@@ -79,7 +80,7 @@ function App() {
   return (
     <VenueContext.Provider value={entry}>
       <main className={hovered && view === 'overview' ? 'app pointing' : 'app'}>
-        <VenueScene key={entry.id} selected={selected} hovered={hovered} view={view} onHover={setHovered} onSelect={select} />
+        <VenueScene key={entry.id} selected={selected} hovered={hovered} view={view} onHover={setHovered} onSelect={select} reset={reset} />
 
         <header className="panel brand">
           <h1>¿Se ve desde mi butaca?</h1>
@@ -97,11 +98,14 @@ function App() {
             <>
               <p className="seat">{hovered ? seatName(hovered) : 'Elige un asiento'}</p>
               <p className="hint">
-                <span className="pointer-only">Usa los menús o haz click en un asiento del modelo. Arrastra para girar y usa la rueda para acercarte.</span>
+                <span className="pointer-only">Usa los menús o haz click en un asiento del modelo. Arrastra para girar y usa la rueda para acercarte al punto bajo el cursor.</span>
                 <span className="touch-only">Usa los menús o toca un asiento. Arrastra para girar y pellizca para acercarte.</span>
               </p>
               <SeatPicker selected={selected} onSelect={select} />
               {selected && <button onClick={() => setView('seat')}>Volver a {seatName(selected)}</button>}
+              <button className="link" onClick={() => setReset((n) => n + 1)}>
+                Restablecer vista
+              </button>
             </>
           ) : (
             selected && (

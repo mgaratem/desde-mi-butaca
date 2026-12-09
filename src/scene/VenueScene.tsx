@@ -53,6 +53,7 @@ function applyMode(c: OrbitControlsImpl, mode: 'overview' | 'seat' | 'moving', a
   c.enableDamping = mode !== 'moving'
   c.enableZoom = mode === 'overview'
   c.enablePan = mode === 'overview'
+  c.zoomToCursor = mode === 'overview'
   c.rotateSpeed = mode === 'seat' ? -0.35 : 1
   c.minDistance = mode === 'overview' ? 6 : 0
   c.maxDistance = mode === 'overview' ? far : Infinity
@@ -63,7 +64,7 @@ function applyMode(c: OrbitControlsImpl, mode: 'overview' | 'seat' | 'moving', a
 }
 
 /** Cámara con transición suave entre la vista general y los ojos del espectador. */
-function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | null }) {
+function CameraRig({ mode, seat, reset }: { mode: 'overview' | 'seat'; seat: Seat | null; reset: number }) {
   const get = useThree((s) => s.get)
   const { venue } = useVenue()
   const aspect = useThree((s) => s.size.width / s.size.height)
@@ -71,7 +72,6 @@ function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | nul
   const far = OVERVIEW.pos.length() * 1.4
   const controls = useRef<OrbitControlsImpl>(null)
   const anim = useRef<{ from: Pose; to: Pose; t: number } | null>(null)
-  const savedOverview = useRef<Pose>(OVERVIEW)
   const current = useRef<'overview' | 'seat' | null>(null)
 
   useLayoutEffect(() => {
@@ -87,17 +87,14 @@ function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | nul
       // Con un asiento en el link, la cámara parte en la vista general y se acerca a él
       if (mode === 'overview') return
     }
-    if (current.current === 'overview' && !anim.current) {
-      savedOverview.current = { pos: camera.position.clone(), look: c.target.clone(), fov: camera.fov }
-    }
     const dir = c.target.clone().sub(camera.position).normalize()
     const from: Pose = { pos: camera.position.clone(), look: camera.position.clone().addScaledVector(dir, 20), fov: camera.fov }
-    const to = mode === 'seat' && seat ? seatPose(venue, seat) : savedOverview.current
+    const to = mode === 'seat' && seat ? seatPose(venue, seat) : OVERVIEW
     anim.current = { from, to, t: 0 }
     current.current = mode
     applyMode(c, 'moving')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [get, mode, seat])
+  }, [get, mode, seat, reset])
 
   useFrame(({ camera }, dt) => {
     const a = anim.current
@@ -133,9 +130,11 @@ interface Props {
   view: 'overview' | 'seat'
   onHover: (seat: Seat | null) => void
   onSelect: (seat: Seat) => void
+  /** Cambia para volver a la vista general inicial. */
+  reset: number
 }
 
-export function VenueScene({ selected, hovered, view, onHover, onSelect }: Props) {
+export function VenueScene({ selected, hovered, view, onHover, onSelect, reset }: Props) {
   const { venue } = useVenue()
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: 250 }}>
@@ -155,7 +154,7 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect }: Props
         onSelect={onSelect}
       />
 
-      <CameraRig mode={view} seat={selected} />
+      <CameraRig mode={view} seat={selected} reset={reset} />
 
       <EffectComposer>
         <Bloom mipmapBlur intensity={1.1} luminanceThreshold={0.75} luminanceSmoothing={0.2} />
