@@ -60,6 +60,9 @@ export interface FloorSector {
   /** Parte de la pista entre estos valores de z, separada del resto por una valla; por defecto, toda. */
   zFrom?: number
   zTo?: number
+  /** Parte de la pista entre estos valores de x; por defecto, todo el ancho. */
+  xFrom?: number
+  xTo?: number
   estimated: boolean
 }
 
@@ -169,6 +172,8 @@ export interface Vomitory {
   width: number
   rows: number
   at: 'front' | 'back'
+  /** false: sin pasillos a los lados del pozo; las filas de detrás siguen de corrido. */
+  aisles?: boolean
 }
 
 export interface Venue {
@@ -240,8 +245,22 @@ export interface Venue {
     frontWidth: number
     backWidth: number
     height: number
-    /** Pasarela centrada que avanza desde el frente del escenario, a la misma altura. */
-    runway?: { width: number; length: number }
+    /**
+     * Pasarela centrada que avanza desde el frente del escenario, a la misma altura, con una
+     * plataforma más ancha centrada a `platform.at` metros del frente.
+     */
+    runway?: { width: number; length: number; platform?: { at: number; width: number; depth: number } }
+    /**
+     * Escenario circular de radio `radius` en el centro de la cancha, en z = (frontZ + backZ) / 2.
+     * Cuatro pasarelas diagonales, una hacia `arm.tip` y sus reflejos en x y en z, con un tramo más
+     * ancho centrado a `cross.at` metros del centro. Techo cuadrado sobre cuatro pilares, con una
+     * pantalla hacia afuera en cada cara.
+     */
+    center?: {
+      radius: number
+      arm: { tip: [number, number]; width: number; cross: { at: number; width: number; length: number } }
+      roof: { side: number; height: number; screen: { width: number; height: number; bottom: number } }
+    }
     /**
      * Estructura de escenario de estadio: techo de `roofWidth` a la altura `roofHeight` sobre el
      * escenario, telón de fondo con pantalla y un ala de `wingWidth` a cada lado con una pantalla

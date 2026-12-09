@@ -289,6 +289,25 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, 
         <>
           <ambientLight intensity={0.35} color="#8a7bb0" />
           <hemisphereLight args={['#6d5bd0', '#120a1c', 0.5]} />
+          {outdoor && (
+            <>
+              {/* Noche en estadio: luz de luna y torres de iluminación a media potencia */}
+              <hemisphereLight args={['#8f9cd8', '#2a2238', 0.9]} />
+              <directionalLight position={[-60, 120, 80]} intensity={0.7} color="#aab8ff" />
+              {[-1, 1].flatMap((sx) =>
+                [-1, 1].map((sz) => (
+                  <pointLight
+                    key={`${sx}${sz}`}
+                    position={[sx * venue.wallRadius * 0.75, venue.wallHeight + 30, sz * venue.wallRadius * 1.1]}
+                    intensity={4 * venue.wallRadius}
+                    distance={venue.wallRadius * 3}
+                    decay={1}
+                    color="#ffe9c9"
+                  />
+                )),
+              )}
+            </>
+          )}
         </>
       )}
       <pointLight position={[0, 15, 6]} intensity={120} color="#c9b8ff" distance={40} />

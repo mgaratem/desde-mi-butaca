@@ -1,5 +1,5 @@
-import { metersPerDeg, ovalOutline } from './oval.ts'
-import type { BlockSector, Ring, RingRow, RingSector, Venue } from './types.ts'
+import { metersPerDeg, normalDeg, ovalOutline } from './oval.ts'
+import type { BlockSector, Ring, RingRow, RingSector, Venue, Vomitory } from './types.ts'
 
 // Estadio Nacional Julio Martínez Prádanos, Ñuñoa, Santiago, con escenario en un extremo de la cancha.
 // Fuentes:
@@ -144,7 +144,7 @@ function estimatedRows(ringId: string, fromDeg: number, toDeg: number): RingRow[
   })
 }
 
-function unnumbered(id: string, label: string, group: string, ringId: string, detail: string, [fromDeg, toDeg]: [number, number]): RingSector {
+function unnumbered(id: string, label: string, group: string, ringId: string, detail: string | undefined, [fromDeg, toDeg]: [number, number]): RingSector {
   return { kind: 'ring', id, label, detail, group, ring: ringId, fromDeg, toDeg, rows: estimatedRows(ringId, fromDeg, toDeg), estimated: true }
 }
 
@@ -219,6 +219,33 @@ const canchaNumerada: BlockSector[] = [
   block(GRAL, 'Filas 59-71', { '59-62': '17-117', '63-66': '17-34,37-117', '67-71': '39-117' }),
 ]
 
+// Túneles de acceso en las primeras filas del nivel bajo. En Pacífico coinciden con los números que
+// faltan en las filas L a T del selector de asientos de venta (51–63 y 114–120); en Andes, con el tramo
+// central de la tribuna, entre 9 m a cada lado del eje, en las filas 1 a 9.
+const TUNNEL_ROWS = 9
+const pacificoDeg = (n: number) => 90 + (n - (LAST + FIRST) / 2) * (PITCH / metersPerDeg(STRAIGHT, rings[0].firstRowRadius))
+const vomitories: Vomitory[] = [
+  { ring: 'bajo', deg: pacificoDeg(57), width: 5, rows: TUNNEL_ROWS, at: 'front', aisles: false },
+  { ring: 'bajo', deg: pacificoDeg(117), width: 3, rows: TUNNEL_ROWS, at: 'front', aisles: false },
+  { ring: 'bajo', deg: -90, width: 18, rows: TUNNEL_ROWS, at: 'front', aisles: false },
+]
+
+// Escaleras radiales y escotillas según el levantamiento fotogramétrico del estadio: una escalera cada
+// 12 m del pasillo entre niveles, desde la primera fila hasta la última, y una escotilla en una de cada
+// dos, con la escalera del centro de Andes sin escotilla. En Pacífico, los pasillos salen de la
+// numeración del selector de asientos de venta.
+const WALKWAY_RADIUS = 68.4
+const STAIRS = 50
+const PACIFICO_HALF_DEG = 24.7
+const stairDeg = Array.from({ length: STAIRS }, (_, k) => -90 + (360 / STAIRS) * k).map((d) => (d > 180 ? d - 360 : d))
+const outsidePacifico = (k: number) => Math.abs(stairDeg[k] - 90) > PACIFICO_HALF_DEG
+/** Ángulo en la primera fila de `ring` de la escalera `k`. */
+const stairAt = (ring: Ring, k: number) => normalDeg(STRAIGHT, stairDeg[k], WALKWAY_RADIUS, ring.firstRowRadius)
+const stairs = stairDeg.map((_, k) => k).filter(outsidePacifico)
+const escotillas: Vomitory[] = stairs
+  .filter((k) => k % 2 === 1)
+  .map((k) => ({ ring: 'alto', deg: stairAt(rings[1], k), width: 3, rows: 3, at: 'front' }))
+
 const STAGE_FRONT = -63.6
 
 export const estadioNacional: Venue = {
@@ -245,8 +272,8 @@ export const estadioNacional: Venue = {
     alto: [{ fromDeg: -180, toDeg: 0 }, { fromDeg: 0, toDeg: 180 }],
   },
   aisles: {
-    bajo: pacificoAisles(rings[0], [pacificoBajo]),
-    alto: pacificoAisles(rings[1], [pacificoMedio, pacificoAlto]),
+    bajo: [...pacificoAisles(rings[0], [pacificoBajo]), ...stairs.map((k) => stairAt(rings[0], k))],
+    alto: [...pacificoAisles(rings[1], [pacificoMedio, pacificoAlto]), ...stairs.filter((k) => k % 2 === 0).map((k) => stairAt(rings[1], k))],
   },
   pista: {
     radius: 46.3,
@@ -265,6 +292,7 @@ export const estadioNacional: Venue = {
   overview: { pos: [0, 95, 125], look: [0, 0, -15] },
   colors: { tier: '#77737c', wall: '#8a8590', band: '#5a5660' },
   exits: [],
+  vomitories: [...vomitories, ...escotillas],
   // Escenario del mapa de venta: 40 m de ancho y 20 m de fondo, con una pasarela de 5 m de ancho que
   // llega hasta la fila 10. Estructura según fotos de conciertos desde Pacífico: techo a la altura del
   // borde superior de las graderías y alas laterales con pantallas verticales.
@@ -284,5 +312,101 @@ export const estadioNacional: Venue = {
     pacificoMedio,
     pacificoAlto,
     ...unnumberedSectors,
+  ],
+}
+
+const stands = [pacificoBajo, pacificoMedio, pacificoAlto, ...unnumberedSectors]
+const { runway: _runway, ...endStage } = estadioNacional.stage
+
+/** Cancha completa de pie, con el mismo escenario sin pasarela. */
+export const estadioNacionalPie: Venue = {
+  ...estadioNacional,
+  zones: { ...estadioNacional.zones, Cancha: '#f39a1e' },
+  stage: endStage,
+  sectors: [{ kind: 'floor', id: 'cancha', label: 'Cancha', spacing: 1, zFrom: STAGE_FRONT + 1.2, estimated: true }, ...stands],
+}
+
+// Pasarela del mapa de venta, con las medidas escaladas al ancho del escenario: 46 m desde el frente,
+// con una plataforma de 10 × 10 m a 21 m del escenario.
+export const estadioNacionalPasarela: Venue = {
+  ...estadioNacionalPie,
+  stage: { ...endStage, runway: { width: 4, length: 46, platform: { at: 21, width: 10, depth: 10 } } },
+}
+
+// Escenario al centro: sectores del mapa de venta, con los límites medidos sobre el mapa como metros a
+// lo largo del borde de la pista desde el centro de Andes (positivos hacia el norte, +z). Galería Norte
+// y Sur ocupan las curvas entre Pacífico Lateral y Andes.
+const PISTA_MPD = metersPerDeg(STRAIGHT, 46.3)
+const andesAt = (meters: number) => -90 - meters / PISTA_MPD
+const ANDES: Record<'bajo' | 'alto', { end: number; split: number; gap: number }> = {
+  bajo: { end: 60, split: 36, gap: 10 },
+  alto: { end: 68, split: 26, gap: 0 },
+}
+const CENTRO_LEVEL = { bajo: 'Bajo', alto: 'Alto' }
+
+const centerStands: RingSector[] = (['bajo', 'alto'] as const).flatMap((ringId) => {
+  const { end, split, gap } = ANDES[ringId]
+  const level = CENTRO_LEVEL[ringId]
+  const lateralNorte: [number, number] = [curveDeg(ringId, 0.01, 'fondo'), curveDeg(ringId, 0.09, 'fondo')]
+  const lateralSur: [number, number] = [180 - lateralNorte[1], 180 - lateralNorte[0]]
+  const centro: RingSector[] = gap
+    ? [
+        unnumbered(`andes-${ringId}-centro-sur`, `Andes ${level} Centro`, 'Tribuna Andes', ringId, 'lado sur', [andesAt(-gap), andesAt(-split)]),
+        unnumbered(`andes-${ringId}-centro-norte`, `Andes ${level} Centro`, 'Tribuna Andes', ringId, 'lado norte', [andesAt(split), andesAt(gap)]),
+      ]
+    : [unnumbered(`andes-${ringId}-centro`, `Andes ${level} Centro`, 'Tribuna Andes', ringId, undefined, [andesAt(split), andesAt(-split)])]
+  return [
+    unnumbered(`pacifico-lateral-norte-${ringId}`, 'Pacífico Lateral Norte', 'Tribuna Pacífico', ringId, LEVEL[ringId], lateralNorte),
+    unnumbered(`pacifico-lateral-sur-${ringId}`, 'Pacífico Lateral Sur', 'Tribuna Pacífico', ringId, LEVEL[ringId], lateralSur),
+    unnumbered(`andes-${ringId}-sur`, `Andes ${level} Sur`, 'Tribuna Andes', ringId, undefined, [andesAt(-split), andesAt(-end)]),
+    ...centro,
+    unnumbered(`andes-${ringId}-norte`, `Andes ${level} Norte`, 'Tribuna Andes', ringId, undefined, [andesAt(end), andesAt(split)]),
+    unnumbered(`galeria-norte-${ringId}-pacifico`, 'Galería Norte', 'Galería', ringId, `${LEVEL[ringId]}, lado Pacífico`, [curveDeg(ringId, 0.1, 'fondo'), 179.5]),
+    unnumbered(`galeria-norte-${ringId}-andes`, 'Galería Norte', 'Galería', ringId, `${LEVEL[ringId]}, lado Andes`, [-179.5, andesAt(end)]),
+    unnumbered(`galeria-sur-${ringId}-andes`, 'Galería Sur', 'Galería', ringId, `${LEVEL[ringId]}, lado Andes`, [andesAt(-end), -0.5]),
+    unnumbered(`galeria-sur-${ringId}-pacifico`, 'Galería Sur', 'Galería', ringId, `${LEVEL[ringId]}, lado Pacífico`, [0.5, 180 - curveDeg(ringId, 0.1, 'fondo')]),
+  ]
+})
+
+// Escenario circular con cuatro pasarelas diagonales y techo cuadrado con pantallas, con las medidas del
+// simulador de referencia del recinto; la posición del tramo ancho de cada pasarela, según el mapa de venta.
+export const estadioNacionalCentro: Venue = {
+  ...estadioNacional,
+  zones: {
+    'Cancha Pacífico': '#e0334f',
+    'Cancha Andes': '#c92a45',
+    'Pacífico Medio': '#5cb531',
+    'Pacífico Alto': '#2f6e3a',
+    'Pacífico Bajo': '#7a8a22',
+    'Pacífico Lateral Norte': '#3c0a85',
+    'Pacífico Lateral Sur': '#c24e17',
+    'Andes Bajo Centro': '#1a24a8',
+    'Andes Bajo Norte': '#4fb2e6',
+    'Andes Bajo Sur': '#d6e9fa',
+    'Andes Alto Centro': '#e6308a',
+    'Andes Alto Norte': '#ee8ef0',
+    'Andes Alto Sur': '#f3cbf7',
+    'Galería Norte': '#8f25f5',
+    'Galería Sur': '#f07423',
+  },
+  stage: {
+    frontZ: 13,
+    backZ: -13,
+    frontWidth: 26,
+    backWidth: 26,
+    height: 1.8,
+    center: {
+      radius: 13,
+      arm: { tip: [30, 45], width: 7, cross: { at: 38, width: 17, length: 10 } },
+      roof: { side: 24, height: 26.5, screen: { width: 22, height: 11, bottom: 14 } },
+    },
+  },
+  sectors: [
+    { kind: 'floor', id: 'cancha-pacifico', label: 'Cancha Pacífico', spacing: 1, xFrom: 0, estimated: true },
+    { kind: 'floor', id: 'cancha-andes', label: 'Cancha Andes', spacing: 1, xTo: 0, estimated: true },
+    pacificoBajo,
+    pacificoMedio,
+    pacificoAlto,
+    ...centerStands,
   ],
 }

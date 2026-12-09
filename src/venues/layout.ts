@@ -1,4 +1,4 @@
-import { metersPerDeg, ovalPoint } from './oval.ts'
+import { metersPerDeg, normalDeg, ovalPoint } from './oval.ts'
 import type { FloorSector, Ring, RingSector, Seat, Sector, Venue, Vomitory } from './types.ts'
 
 /** Fondo de cada escalón frente a un palco recto. */
@@ -37,14 +37,36 @@ export function vomitoryRows(venue: Venue, ring: Ring, v: Vomitory): [number, nu
   return [last - v.rows + 1, last]
 }
 
+/**
+ * Ángulo a distancia `r` de una línea perpendicular a las filas (pasillo o vomitorio) que en la
+ * primera fila del anillo está en `deg`. En un anillo circular es el mismo ángulo.
+ */
+export function lineDeg(venue: Venue, ring: Ring, deg: number, r: number) {
+  return venue.oval ? normalDeg(venue.oval.straight, deg, ring.firstRowRadius, r) : deg
+}
+
+export const vomitoryDeg = (venue: Venue, ring: Ring, v: Vomitory, r: number) => lineDeg(venue, ring, v.deg, r)
+
+/** true si la butaca cae en un pasillo con escalera de `venue.aisles`. */
+function inAisle(venue: Venue, ring: Ring, a: number, radius: number) {
+  return (venue.aisles?.[ring.id] ?? []).some((deg) => {
+    const c = rad(lineDeg(venue, ring, deg, radius))
+    const off = Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) / perMeter(venue, radius)
+    return off < venue.aisleWidth / 2 + venue.seatPitch / 2
+  })
+}
+
 /** true si la butaca cae en el pozo de un vomitorio o en los pasillos que lo flanquean. */
 function inVomitory(venue: Venue, ring: Ring, row: number, a: number, radius: number) {
   return (venue.vomitories ?? []).some((v) => {
     if (v.ring !== ring.id) return false
-    const off = Math.abs(Math.atan2(Math.sin(a - rad(v.deg)), Math.cos(a - rad(v.deg)))) / perMeter(venue, radius)
+    const c = rad(vomitoryDeg(venue, ring, v, radius))
+    const off = Math.abs(Math.atan2(Math.sin(a - c), Math.cos(a - c))) / perMeter(venue, radius)
     const [from, to] = vomitoryRows(venue, ring, v)
     const reach = row >= from && row <= to ? 0 : v.width / 2
-    return off >= reach - venue.seatPitch / 2 && off < v.width / 2 + venue.aisleWidth + venue.seatPitch / 2
+    const aisle = v.aisles === false ? 0 : venue.aisleWidth
+    if (v.aisles === false && !(row >= from && row <= to)) return false
+    return off >= reach - venue.seatPitch / 2 && off < v.width / 2 + aisle + venue.seatPitch / 2
   })
 }
 
@@ -83,6 +105,31 @@ function edgeDistance([x, z]: [number, number], poly: [number, number][]) {
   return best
 }
 
+/** true si (x, z) queda sobre el escenario o su pasarela, o a menos de `margin` de ellos. */
+export function onStage(venue: Venue, x: number, z: number, margin = 0) {
+  const s = venue.stage
+  if (s.center) {
+    const c = s.center
+    const z0 = (s.frontZ + s.backZ) / 2
+    if (Math.hypot(x, z - z0) < c.radius + margin) return true
+    // Pasarela en el cuadrante del punto: coordenadas a lo largo (u) y a través (v) de su eje
+    const [tx, tz] = c.arm.tip
+    const len = Math.hypot(tx, tz)
+    const px = Math.abs(x), pz = Math.abs(z - z0)
+    const u = (px * tx + pz * tz) / len, v = Math.abs(px * tz - pz * tx) / len
+    if (u >= 0 && u <= len + margin && v < c.arm.width / 2 + margin) return true
+    const k = c.arm.cross
+    return Math.abs(u - k.at) < k.length / 2 + margin && v < k.width / 2 + margin
+  }
+  const half = Math.max(s.frontWidth, s.backWidth) / 2
+  if (z <= s.frontZ + margin && z >= s.backZ - margin && Math.abs(x) < half + margin) return true
+  const r = s.runway
+  if (!r) return false
+  if (z >= s.frontZ && z <= s.frontZ + r.length + margin && Math.abs(x) < r.width / 2 + margin) return true
+  const p = r.platform
+  return !!p && Math.abs(z - (s.frontZ + p.at)) < p.depth / 2 + margin && Math.abs(x) < p.width / 2 + margin
+}
+
 /**
  * true si una persona puede estar en (x, z) dentro de la zona de pie: dentro de la pista, a `margin`
  * de su borde y entre las vallas de la zona.
@@ -90,7 +137,8 @@ function edgeDistance([x, z]: [number, number], poly: [number, number][]) {
 export function walkable(venue: Venue, sector: FloorSector, x: number, z: number, margin = 0.3) {
   const outline = pistaOutline(venue)
   if ((sector.zFrom !== undefined && z < sector.zFrom + margin) || (sector.zTo !== undefined && z > sector.zTo - margin)) return false
-  return inside([x, z], outline) && edgeDistance([x, z], outline) >= margin
+  if ((sector.xFrom !== undefined && x < sector.xFrom + margin) || (sector.xTo !== undefined && x > sector.xTo - margin)) return false
+  return inside([x, z], outline) && edgeDistance([x, z], outline) >= margin && !onStage(venue, x, z, margin + 0.7)
 }
 
 interface SideLayout {
@@ -173,7 +221,7 @@ export function layoutSeats(venue: Venue): Seat[] {
             if (numbers[j] === null) continue
             number = numbers[j]!
           } else {
-            if (inVomitory(venue, ring, row, a, radius)) continue
+            if (inVomitory(venue, ring, row, a, radius) || inAisle(venue, ring, a, radius)) continue
             number++
           }
           const { x, z, yaw } = ringPoint(venue, a, radius)

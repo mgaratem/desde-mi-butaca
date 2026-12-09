@@ -1,6 +1,6 @@
 import { caupolican } from './caupolican.ts'
 import { cupula } from './cupula.ts'
-import { estadioNacional } from './estadioNacional.ts'
+import { estadioNacional, estadioNacionalCentro, estadioNacionalPasarela, estadioNacionalPie } from './estadioNacional.ts'
 import { layoutSeats } from './layout.ts'
 import { quintaVergara } from './quintaVergara.ts'
 import { santanderArena, santanderArenaCentro, santanderArenaPie } from './santanderArena.ts'
@@ -73,11 +73,20 @@ export const venues: VenueEntry[] = [
       { id: 'centro', label: 'Escenario al centro', venue: santanderArenaCentro },
     ],
   ),
-  entry(estadioNacional, {
-    kind: 'Estadio',
-    location: 'Av. Grecia 2001, Ñuñoa',
-    note: 'Cancha y Pacífico numerados; Andes, Galería y Pacífico Lateral sin numerar: posiciones estimadas.',
-  }),
+  entry(
+    estadioNacional,
+    {
+      kind: 'Estadio',
+      location: 'Av. Grecia 2001, Ñuñoa',
+      note: 'Cancha y Pacífico numerados; Andes, Galería y Pacífico Lateral sin numerar: posiciones estimadas.',
+    },
+    [
+      { id: 'butacas', label: 'Cancha con butacas', venue: estadioNacional },
+      { id: 'pie', label: 'Cancha de pie', venue: estadioNacionalPie },
+      { id: 'pasarela', label: 'Escenario con pasarela larga', venue: estadioNacionalPasarela },
+      { id: 'centro', label: 'Escenario al centro', venue: estadioNacionalCentro },
+    ],
+  ),
 ]
 
 /** Lugares pendientes de modelar: aparecen en el menú como próximamente, sin vista 3D. */

@@ -40,6 +40,17 @@ export function ovalPoint(L: number, deg: number, r: number) {
   return { x: sign * x, z, normal: sign * normal }
 }
 
+/**
+ * Ángulo a distancia `r` del punto que queda sobre la misma normal que el punto de ángulo `deg` a
+ * distancia `r0`: una línea perpendicular a las filas, como una escalera o un túnel.
+ */
+export function normalDeg(L: number, deg: number, r0: number, r: number) {
+  const p = ovalPoint(L, deg, r0)
+  const n = toRad(p.normal)
+  const cx = p.x - r0 * Math.sin(n), cz = p.z + r0 * Math.cos(n)
+  return ovalDeg(L, cx + r * Math.sin(n), cz - r * Math.cos(n))
+}
+
 /** Contorno completo a distancia `r`, en (x, z). */
 export function ovalOutline(L: number, r: number, steps = 192): [number, number][] {
   return Array.from({ length: steps }, (_, i) => {

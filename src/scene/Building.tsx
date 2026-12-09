@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { MeshReflectorMaterial } from '@react-three/drei'
 import { BackSide, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
-import { BOX_STEP_RUN, pistaOutline, ringAisles, ringLastRow, rowFloor, rowRadius, vomitoryRows } from '../venues/layout.ts'
-import { ovalDeg, ovalPoint, warpGeometry } from '../venues/oval.ts'
+import { BOX_STEP_RUN, lineDeg, pistaOutline, ringAisles, ringLastRow, rowFloor, rowRadius, vomitoryDeg, vomitoryRows } from '../venues/layout.ts'
+import { metersPerDeg, ovalDeg, ovalPoint, warpGeometry } from '../venues/oval.ts'
 import type { BoxSector, Exit, OpenAir, Ring, Seat, Venue } from '../venues/types.ts'
 import { prism, ringBlock } from './geometry.ts'
 import { exitSignTexture } from './textures.ts'
@@ -83,14 +83,17 @@ function roofGrid(size: number, y: number, step: number) {
  * Escalones de un pasillo radial: medio escalón sobre la parte trasera de cada fila. `offset` desplaza
  * el pasillo de lado, en metros, a la misma distancia en todas las filas.
  */
+/** Grados que ocupa un metro de fila a distancia `r`, también en un recinto ovalado. */
+const degPerMeter = (venue: Venue, r: number) => (venue.oval ? 1 / metersPerDeg(venue.oval.straight, r) : 180 / Math.PI / r)
+
 function aisleSteps(venue: Venue, ring: Ring, centerDeg: number, offset = 0) {
   const steps: BufferGeometry[] = []
   const last = lastRow(venue, ring)
   for (let row = ring.firstRow; row <= last; row++) {
     const r = rowRadius(ring, row)
-    const aisleDeg = centerDeg + (offset / r) * (180 / Math.PI)
+    const aisleDeg = lineDeg(venue, ring, centerDeg, r) + offset * degPerMeter(venue, r)
     if (Math.abs(180 - Math.abs(aisleDeg)) > wallLimit(venue, r + ring.rowDepth / 2)) continue
-    const half = (venue.aisleWidth / 2 / r) * (180 / Math.PI)
+    const half = (venue.aisleWidth / 2) * degPerMeter(venue, r)
     const y = rowFloor(ring, row)
     steps.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, aisleDeg - half, aisleDeg + half, y + 0.01, y))
     if (row < last) steps.push(ringBlock(r, r + ring.rowDepth / 2, aisleDeg - half, aisleDeg + half, y + ring.rowRise / 2, y))
@@ -106,7 +109,10 @@ function arcWithoutWells(venue: Venue, ring: Ring, row: number, r: number, fromD
       const [from, to] = vomitoryRows(venue, ring, v)
       return row >= from && row <= to
     })
-    .map((v) => [v.deg - (v.width / 2 / r) * (180 / Math.PI), v.deg + (v.width / 2 / r) * (180 / Math.PI)] as const)
+    .map((v) => {
+      const c = vomitoryDeg(venue, ring, v, r)
+      return [c - (v.width / 2) * degPerMeter(venue, r), c + (v.width / 2) * degPerMeter(venue, r)] as const
+    })
     .sort((a, b) => a[0] - b[0])
   const parts: [number, number][] = []
   let start = fromDeg
@@ -347,18 +353,19 @@ export function Building({ day = false }: { day?: boolean }) {
       const rF = rowRadius(ring, from) - ring.rowDepth / 2
       const rB = rowRadius(ring, to) + ring.rowDepth / 2
       const floor = v.at === 'front' ? walkwayOf(ring) : rowFloor(ring, from)
-      const half = (v.width / 2 / rF) * (180 / Math.PI)
-      const t = (0.1 / rF) * (180 / Math.PI)
-      const p = (0.03 / rF) * (180 / Math.PI)
-      hollow.push(ringBlock(rF, rB, v.deg - half, v.deg + half, floor + 0.02, floor - 0.3))
-      // Boca del túnel al fondo del pozo
-      hollow.push(ringBlock(rB - 0.05, rB + 0.02, v.deg - half, v.deg + half, rowFloor(ring, to) + ring.rowRise - 0.02, floor))
-      for (const side of [-1, 1]) {
-        for (let row = from; row <= to; row++) {
-          const r = rowRadius(ring, row)
+      const t = 0.1 * degPerMeter(venue, rF)
+      const p = 0.03 * degPerMeter(venue, rF)
+      const cF = vomitoryDeg(venue, ring, v, rF)
+      const half = (v.width / 2) * degPerMeter(venue, rF)
+      for (let row = from; row <= to; row++) {
+        const r = rowRadius(ring, row)
+        const c = vomitoryDeg(venue, ring, v, r)
+        const k = degPerMeter(venue, r)
+        // Piso del pozo bajo esta fila
+        hollow.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, c - (v.width / 2) * k, c + (v.width / 2) * k, floor + 0.02, floor - 0.3))
+        for (const side of [-1, 1]) {
           const y = rowFloor(ring, row)
-          const k = 180 / Math.PI / r
-          const e = v.deg + side * (v.width / 2 + 0.1) * k
+          const e = c + side * (v.width / 2 + 0.1) * k
           // Muro lateral al ras de la grada (apenas por encima, para no compartir plano con ella) y
           // baranda metálica de 1 m encima
           edges.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, e - 0.1 * k, e + 0.1 * k, y + 0.02, floor))
@@ -366,13 +373,17 @@ export function Building({ day = false }: { day?: boolean }) {
           rails.push(ringBlock(r - 0.03, r + 0.03, e - 0.03 * k, e + 0.03 * k, y + 0.95, y + 0.02))
         }
       }
+      // Boca del túnel al fondo del pozo
+      const cB = vomitoryDeg(venue, ring, v, rB)
+      const halfB = (v.width / 2) * degPerMeter(venue, rB)
+      hollow.push(ringBlock(rB - 0.05, rB + 0.02, cB - halfB, cB + halfB, rowFloor(ring, to) + ring.rowRise - 0.02, floor))
       if (v.at === 'back') {
         // Baranda hacia el escenario, sobre el borde del pozo
-        rails.push(ringBlock(rF - 0.03, rF + 0.03, v.deg - half - t, v.deg + half + t, floor + 1.0, floor + 0.95))
-        for (const a of [v.deg - half, v.deg, v.deg + half]) rails.push(ringBlock(rF - 0.03, rF + 0.03, a - p, a + p, floor + 1.0, floor))
+        rails.push(ringBlock(rF - 0.03, rF + 0.03, cF - half - t, cF + half + t, floor + 1.0, floor + 0.95))
+        for (const a of [cF - half, cF, cF + half]) rails.push(ringBlock(rF - 0.03, rF + 0.03, a - p, a + p, floor + 1.0, floor))
       }
-      vomSigns.push({ deg: v.deg, radius: rB - 0.08, y: Math.min(rowFloor(ring, to) + ring.rowRise, floor + 2.6) - 0.25 })
-      for (const side of [-1, 1]) wood.push(...aisleSteps(venue, ring, v.deg, side * (v.width / 2 + venue.aisleWidth / 2)))
+      vomSigns.push({ deg: cB, radius: rB - 0.08, y: Math.min(rowFloor(ring, to) + ring.rowRise, floor + 2.6) - 0.25 })
+      if (v.aisles !== false) for (const side of [-1, 1]) wood.push(...aisleSteps(venue, ring, v.deg, side * (v.width / 2 + venue.aisleWidth / 2)))
     }
     for (const { ring, aisles } of ringAisles(venue)) {
       const wells = (venue.vomitories ?? []).filter((v) => v.ring === ring).map((v) => v.deg)

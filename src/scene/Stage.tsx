@@ -128,8 +128,76 @@ function StadiumRig({ s, structure }: { s: Venue['stage']; structure: NonNullabl
   )
 }
 
+/** Escenario circular al centro con pasarelas diagonales y techo cuadrado con pantallas en sus cuatro caras. */
+function CenterStage({ s, center }: { s: Venue['stage']; center: NonNullable<Venue['stage']['center']> }) {
+  const z0 = (s.frontZ + s.backZ) / 2
+  const [tx, tz] = center.arm.tip
+  const len = Math.hypot(tx, tz)
+  const { side, height, screen } = center.roof
+  const half = side / 2
+  const quadrants: [number, number][] = [[1, 1], [-1, 1], [1, -1], [-1, -1]]
+  return (
+    <group position-z={z0}>
+      <mesh position-y={s.height / 2}>
+        <cylinderGeometry args={[center.radius, center.radius, s.height, 64]} />
+        <meshStandardMaterial color="#16111f" metalness={0.3} roughness={0.35} />
+      </mesh>
+      {quadrants.map(([sx, sz]) => {
+        const yaw = Math.atan2(sx * tx, sz * tz)
+        return (
+          <group key={`${sx}${sz}`} rotation-y={yaw}>
+            <mesh position={[0, s.height / 2, len / 2]}>
+              <boxGeometry args={[center.arm.width, s.height, len]} />
+              <meshStandardMaterial color="#16111f" metalness={0.3} roughness={0.35} />
+            </mesh>
+            <mesh position={[0, s.height / 2, center.arm.cross.at]}>
+              <boxGeometry args={[center.arm.cross.width, s.height, center.arm.cross.length]} />
+              <meshStandardMaterial color="#16111f" metalness={0.3} roughness={0.35} />
+            </mesh>
+            <MovingHead position={[0, s.height + 0.2, len - 1]} color={BEAM_COLORS[(sx + sz + 2) % 3]} phase={sx + 2 * sz} down={false} />
+          </group>
+        )
+      })}
+      {/* Pilares en las esquinas del techo */}
+      {quadrants.map(([sx, sz]) => (
+        <mesh key={`p${sx}${sz}`} material={trussMat} position={[sx * half, height / 2, sz * half]}>
+          <boxGeometry args={[0.9, height, 0.9]} />
+        </mesh>
+      ))}
+      <mesh material={trussMat} position-y={height + 0.6}>
+        <boxGeometry args={[side + 1, 1.2, side + 1]} />
+      </mesh>
+      {/* Una pantalla hacia afuera en cada cara */}
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i * Math.PI) / 2
+        return (
+          <Screen
+            key={i}
+            width={screen.width}
+            height={screen.height}
+            position={[Math.sin(a) * (half + 0.4), screen.bottom + screen.height / 2, Math.cos(a) * (half + 0.4)]}
+            rotationY={a}
+            seed={30 + i}
+          />
+        )
+      })}
+      {[-0.6, -0.2, 0.2, 0.6].flatMap((fx, i) =>
+        [-0.6, 0.6].map((fz, j) => (
+          <MovingHead key={`${i}${j}`} position={[fx * half, height - 0.4, fz * half]} color={BEAM_COLORS[(i + j) % 3]} phase={i * 0.9 + j} down />
+        )),
+      )}
+      <pointLight position={[0, s.height + 6, 0]} intensity={60} color="#7a4dff" distance={30} />
+    </group>
+  )
+}
+
 export function Stage() {
   const s = useVenue().venue.stage
+  if (s.center) return <CenterStage s={s} center={s.center} />
+  return <EndStage s={s} />
+}
+
+function EndStage({ s }: { s: Venue['stage'] }) {
   const zb = s.backZ + 0.9
   const deck = useMemo(() => {
     const hf = s.frontWidth / 2, hb = s.backWidth / 2
@@ -158,6 +226,12 @@ export function Stage() {
       {runway && (
         <mesh position={[0, s.height / 2, s.frontZ + runway.length / 2]}>
           <boxGeometry args={[runway.width, s.height, runway.length]} />
+          <meshStandardMaterial color="#16111f" metalness={0.3} roughness={0.35} />
+        </mesh>
+      )}
+      {runway?.platform && (
+        <mesh position={[0, s.height / 2, s.frontZ + runway.platform.at]}>
+          <boxGeometry args={[runway.platform.width, s.height, runway.platform.depth]} />
           <meshStandardMaterial color="#16111f" metalness={0.3} roughness={0.35} />
         </mesh>
       )}
