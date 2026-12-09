@@ -12,7 +12,11 @@ export function ringBlock(rIn: number, rOut: number, fromDeg: number, toDeg: num
   const s = new Shape()
   s.absarc(0, 0, rOut, a0, a1, false)
   s.absarc(0, 0, rIn, a1, a0, true)
-  const g = new ExtrudeGeometry(s, { depth: height - bottom, bevelEnabled: false, curveSegments: 48 })
+  // Segmentos según el ancho del arco, con la densidad de un arco de 180°: en arcos angostos (pasillos)
+  // 48 segmentos fijos generan triángulos de área nula y normales de largo cero, que dan NaN en el
+  // sombreado y el bloom extiende a toda la imagen
+  const curveSegments = Math.min(48, Math.max(1, Math.ceil((Math.abs(toDeg - fromDeg) * 48) / 180)))
+  const g = new ExtrudeGeometry(s, { depth: height - bottom, bevelEnabled: false, curveSegments })
   return toWorld(g).translate(0, bottom, 0)
 }
 

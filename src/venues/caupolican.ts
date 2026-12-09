@@ -117,9 +117,10 @@ const faces = [45, 90, 135, 180, 225, 270, 315]
 const floorWalls: NonNullable<Venue['floorWalls']> = faces.flatMap((deg, i) => {
   const from = i === 0 ? -half : -half + CHAMFER
   const to = i === faces.length - 1 ? half : half - CHAMFER
-  const wall = { from: facePoint(deg, WALL, from), to: facePoint(deg, WALL, to), height: 4.4, thickness: 1.3 }
+  // 2 cm bajo la primera fila de Platea Baja, que se apoya sobre este muro, para no compartir plano
+  const wall = { from: facePoint(deg, WALL, from), to: facePoint(deg, WALL, to), height: 4.38, thickness: 1.3 }
   if (i === faces.length - 1) return [wall]
-  const corner = { from: facePoint(deg, WALL, half - CHAMFER), to: facePoint(deg + 45, WALL, -half + CHAMFER), height: 4.4, thickness: 1.3 }
+  const corner = { from: facePoint(deg, WALL, half - CHAMFER), to: facePoint(deg + 45, WALL, -half + CHAMFER), height: 4.38, thickness: 1.3 }
   return [wall, corner]
 })
 

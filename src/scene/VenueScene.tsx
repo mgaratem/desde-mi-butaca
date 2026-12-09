@@ -138,7 +138,7 @@ interface Props {
 export function VenueScene({ selected, hovered, view, onHover, onSelect }: Props) {
   const { venue } = useVenue()
   return (
-    <Canvas dpr={[1, 2]} gl={{ antialias: true }} camera={{ near: 0.05, far: 250 }}>
+    <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: 250 }}>
       <color attach="background" args={['#07040d']} />
       <fogExp2 attach="fog" args={['#0b0614', (0.012 * 24.6) / venue.wallRadius]} />
       <ambientLight intensity={0.35} color="#8a7bb0" />

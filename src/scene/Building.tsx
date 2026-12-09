@@ -24,7 +24,9 @@ function ringArcs(seats: Seat[], venue: Venue, ring: Ring) {
     const angles = seats
       .filter((s) => ids.has(s.sectorId) && Math.sign(s.x) === sign)
       .map((s) => (Math.atan2(s.x, -s.z) * 180) / Math.PI)
-    return angles.length ? [{ fromDeg: Math.min(...angles) - 1.5, toDeg: Math.max(...angles) + 1.5 }] : []
+    // Cada lado termina en el eje (±180°): si el margen lo cruzara, los dos lados dibujarían las mismas
+    // gradas en el mismo lugar
+    return angles.length ? [{ fromDeg: Math.max(-180, Math.min(...angles) - 1.5), toDeg: Math.min(180, Math.max(...angles) + 1.5) }] : []
   })
 }
 
@@ -218,7 +220,8 @@ export function Building() {
           strips.push(ringBlock(front - 0.2, front - 0.18, arc.fromDeg, arc.toDeg, top - 0.08, top - 0.32))
         } else {
           // Pasillo de acceso desde el anillo anterior y borde iluminado
-          tiers.push(ringBlock(backOf(venue, rings[i - 1]), front, arc.fromDeg, arc.toDeg, walkwayOf(ring)))
+          // Empieza detrás del muro de la última fila del anillo anterior
+          tiers.push(ringBlock(backOf(venue, rings[i - 1]) + 0.2, front, arc.fromDeg, arc.toDeg, walkwayOf(ring)))
           strips.push(ringBlock(front - 0.02, front, arc.fromDeg, arc.toDeg, ring.firstRowFloor - 0.05, ring.firstRowFloor - 0.1))
         }
         const back = backOf(venue, ring)
@@ -249,7 +252,7 @@ export function Building() {
       const p = (0.03 / rF) * (180 / Math.PI)
       hollow.push(ringBlock(rF, rB, v.deg - half, v.deg + half, floor + 0.02, floor - 0.3))
       // Boca del túnel al fondo del pozo
-      hollow.push(ringBlock(rB - 0.05, rB + 0.25, v.deg - half, v.deg + half, rowFloor(ring, to) + ring.rowRise, floor))
+      hollow.push(ringBlock(rB - 0.05, rB + 0.02, v.deg - half, v.deg + half, rowFloor(ring, to) + ring.rowRise - 0.02, floor))
       for (const side of [-1, 1]) {
         for (let row = from; row <= to; row++) {
           const r = rowRadius(ring, row)
