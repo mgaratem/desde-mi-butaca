@@ -19,7 +19,7 @@ const backOf = (venue: Venue, ring: Ring) => rowRadius(ring, lastRow(venue, ring
 const walkwayOf = (ring: Ring) => ring.walkwayFloor ?? ring.firstRowFloor - ring.rowRise
 
 /** Arco que ocupan los asientos de un anillo en cada lado, con margen para los extremos de las filas. */
-function ringArcs(seats: Seat[], venue: Venue, ring: Ring) {
+function ringArcs(seats: Seat[], venue: Venue, ring: Ring): { fromDeg: number; toDeg: number; lastRow?: number }[] {
   const fixed = venue.ringArcs?.[ring.id]
   if (fixed) return fixed
   const L = venue.oval
@@ -295,7 +295,7 @@ export function Building({ day = false }: { day?: boolean }) {
       const last = lastRow(venue, ring)
       const next = rings[i + 1]
       for (const arc of ringArcs(seats, venue, ring)) {
-        for (let row = ring.firstRow; row <= last; row++) {
+        for (let row = ring.firstRow; row <= (arc.lastRow ?? last); row++) {
           const r = rowRadius(ring, row)
           const rowArc = clipArc(venue, arc, r + ring.rowDepth / 2)
           if (!rowArc) continue
@@ -334,8 +334,8 @@ export function Building({ day = false }: { day?: boolean }) {
           const top = walkwayOf(next) + 0.95
           walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, top))
           wood.push(ringBlock(back - 0.03, back + 0.23, backArc.fromDeg, backArc.toDeg, top + 0.07, top))
-        } else if (venue.openAir) {
-          // La última fila llega al muro del fondo
+        } else if (venue.openAir || arc.lastRow !== undefined) {
+          // La última fila llega al muro del fondo o al edificio que la corta
         } else {
           // Pasillo superior hasta el muro perimetral
           tiers.push(ringBlock(back, cornerR, arc.fromDeg, arc.toDeg, rowFloor(ring, last) + ring.rowRise))
@@ -597,17 +597,17 @@ export function Building({ day = false }: { day?: boolean }) {
       })}
       {venue.glassBoxes?.map((b, i) => (
         <group key={`glass${i}`} position={[(b.side * (b.inner + b.outer)) / 2, 0, (b.zFrom + b.zTo) / 2]}>
-          {/* Losa de piso, losa de techo y ventanal */}
-          <mesh position-y={b.bottom - 0.2}>
-            <boxGeometry args={[b.outer - b.inner, 0.4, b.zTo - b.zFrom]} />
+          {/* Hormigón bajo y sobre el palco, y el ventanal 0,1 m hacia adentro de la fachada */}
+          <mesh position-y={b.bottom / 2}>
+            <boxGeometry args={[b.outer - b.inner, b.bottom, b.zTo - b.zFrom]} />
             <meshStandardMaterial color={venue.colors.wall} roughness={0.95} />
           </mesh>
-          <mesh position-y={b.top + 0.2}>
-            <boxGeometry args={[b.outer - b.inner, 0.4, b.zTo - b.zFrom]} />
+          <mesh position-y={(b.top + b.buildingTop) / 2}>
+            <boxGeometry args={[b.outer - b.inner, b.buildingTop - b.top, b.zTo - b.zFrom]} />
             <meshStandardMaterial color={venue.colors.wall} roughness={0.95} />
           </mesh>
           <mesh position-y={(b.bottom + b.top) / 2}>
-            <boxGeometry args={[b.outer - b.inner - 0.1, b.top - b.bottom, b.zTo - b.zFrom - 0.1]} />
+            <boxGeometry args={[b.outer - b.inner - 0.2, b.top - b.bottom, b.zTo - b.zFrom - 0.2]} />
             <meshStandardMaterial color={day ? '#6f8fa8' : '#1c2a3a'} metalness={0.7} roughness={0.15} transparent opacity={0.85} />
           </mesh>
         </group>

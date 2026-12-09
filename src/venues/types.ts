@@ -209,7 +209,7 @@ export interface Venue {
   /** Letras de las filas en orden (fila 1 = primera letra), si la ticketera las nombra con letras. */
   rowLetters?: string
   /** Arcos con gradas de cada anillo, cuando hay gradas sin butacas a la venta. */
-  ringArcs?: Record<string, { fromDeg: number; toDeg: number }[]>
+  ringArcs?: Record<string, { fromDeg: number; toDeg: number; lastRow?: number }[]>
   /** Radio interior del muro perimetral. */
   wallRadius: number
   /** Lados del muro perimetral; 0 = circular. */
@@ -227,8 +227,11 @@ export interface Venue {
    * y a `backBottom` en el de atrás, y mástiles en el borde de atrás.
    */
   standRoofs?: { side: 1 | -1; inner: number; outer: number; zFrom: number; zTo: number; frontBottom: number; backBottom: number }[]
-  /** Palco cerrado de vidrio detrás de la última fila de un lado recto: caja entre |x| `inner` y `outer`. */
-  glassBoxes?: { side: 1 | -1; inner: number; outer: number; zFrom: number; zTo: number; bottom: number; top: number }[]
+  /**
+   * Edificio en un lado recto, entre |x| `inner` y `outer`, de hormigón hasta `buildingTop`, con un
+   * palco cerrado de vidrio en su cara hacia la cancha entre las alturas `bottom` y `top`.
+   */
+  glassBoxes?: { side: 1 | -1; inner: number; outer: number; zFrom: number; zTo: number; bottom: number; top: number; buildingTop: number }[]
   /** Carpa de la mesa de sonido sobre la cancha: centrada en `x`, desde `zFrom` hacia el fondo. */
   foh?: { x: number; zFrom: number; width: number; depth: number; height: number }
   openAir?: OpenAir

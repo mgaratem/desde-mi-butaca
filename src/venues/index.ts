@@ -1,6 +1,6 @@
 import { caupolican } from './caupolican.ts'
 import { cupula } from './cupula.ts'
-import { estadioLaFlorida } from './estadioLaFlorida.ts'
+import { estadioLaFlorida, estadioLaFloridaPie } from './estadioLaFlorida.ts'
 import { estadioNacional, estadioNacionalCentro, estadioNacionalPasarela, estadioNacionalPie } from './estadioNacional.ts'
 import { layoutSeats } from './layout.ts'
 import { quintaVergara } from './quintaVergara.ts'
@@ -90,11 +90,23 @@ export const venues: VenueEntry[] = [
       { id: 'centro', label: 'Escenario al centro', venue: estadioNacionalCentro, note: ESTADIO_NACIONAL_PIE },
     ],
   ),
-  entry(estadioLaFlorida, {
-    kind: 'Estadio',
-    location: 'Enrique Olivares 1003, La Florida',
-    note: 'Cancha, Pacífico y Andes numerados; Tribuna Central sin numerar: posiciones estimadas.',
-  }),
+  entry(
+    estadioLaFlorida,
+    {
+      kind: 'Estadio',
+      location: 'Enrique Olivares 1003, La Florida',
+      note: 'Cancha, Pacífico y Andes numerados; Tribuna Central sin numerar: posiciones estimadas.',
+    },
+    [
+      { id: 'butacas', label: 'Cancha con butacas', venue: estadioLaFlorida },
+      {
+        id: 'pie',
+        label: 'Cancha de pie',
+        venue: estadioLaFloridaPie,
+        note: 'Pacífico y Andes numerados; cancha de pie y Tribuna Central sin numerar: posiciones estimadas.',
+      },
+    ],
+  ),
 ]
 
 /** Lugares pendientes de modelar: aparecen en el menú como próximamente, sin vista 3D. */

@@ -202,6 +202,10 @@ const X0 = (-130 + 90) / 2
 const ROW = 0.9
 /** Fondo del palco de vidrio de Pacífico, estimado. */
 const GLASS_DEPTH = 6
+/** Fachada del edificio de Pacífico: detrás del pasillo de la fila I. */
+const PACIFICO_BACK = OVAL.straightX + rowR(PACIFICO_LETTERS.length) + 0.4
+/** Ángulos del lado recto de Pacífico en la primera fila. */
+const PACIFICO_DEGS = [ovalDeg(OVAL, -(OVAL.straightX + rowR(1)), -OVAL.straight), ovalDeg(OVAL, -(OVAL.straightX + rowR(1)), OVAL.straight)].sort((a, b) => a - b)
 const STAGE_BACK = -63
 const STAGE_FRONT = STAGE_BACK + 16.6
 // Primera fila de cada bloque: 4,55 m del escenario a la fila A de Diamante, y entre bloques la distancia
@@ -272,7 +276,15 @@ export const estadioLaFlorida: Venue = {
   rings,
   oval: OVAL,
   rowLetters: LETTERS,
-  ringArcs: { tribuna: [{ fromDeg: -180, toDeg: 0 }, { fromDeg: 0, toDeg: 180 }] },
+  // Pacífico: gradas hasta la fila I en el lado recto; detrás, el edificio
+  ringArcs: {
+    tribuna: [
+      { fromDeg: -180, toDeg: PACIFICO_DEGS[0] },
+      { fromDeg: PACIFICO_DEGS[0], toDeg: PACIFICO_DEGS[1], lastRow: PACIFICO_LETTERS.length },
+      { fromDeg: PACIFICO_DEGS[1], toDeg: 0 },
+      { fromDeg: 0, toDeg: 180 },
+    ],
+  },
   aisles: { tribuna: [...standAisles(1, ANDES), ...standAisles(-1, PACIFICO)] },
   pista: {
     radius: OVAL.straightX + FRONT,
@@ -297,17 +309,18 @@ export const estadioLaFlorida: Venue = {
     frontBottom: 17,
     backBottom: 15,
   })),
-  // Cuarto piso del edificio de Pacífico (salas de transmisión y área VIP), detrás de la última fila.
-  // Largo y alto estimados.
+  // Edificio de Pacífico detrás de la fila I, con el palco de vidrio de las salas de transmisión y el
+  // área VIP sobre el pasillo de esa fila. Altura del palco estimada.
   glassBoxes: [
     {
       side: -1,
-      inner: OVAL.straightX + rowR(ROWS) + 0.8,
+      inner: PACIFICO_BACK,
       outer: OVAL.straightX + rowR(ROWS) + 0.8 + GLASS_DEPTH,
-      zFrom: -25,
-      zTo: 25,
-      bottom: ring.firstRowFloor + ROWS * ring.rowRise + 1.2,
-      top: ring.firstRowFloor + ROWS * ring.rowRise + 4.7,
+      zFrom: -OVAL.straight,
+      zTo: OVAL.straight,
+      bottom: ring.firstRowFloor + PACIFICO_LETTERS.length * ring.rowRise + 1,
+      top: ring.firstRowFloor + PACIFICO_LETTERS.length * ring.rowRise + 4.5,
+      buildingTop: 16,
     },
   ],
   // Carpa de la mesa de sonido: 9 × 10,2 m del selector, desde la fila L de Golden. Alto estimado.
@@ -329,6 +342,18 @@ export const estadioLaFlorida: Venue = {
     ...cancha,
     movilidad,
     { kind: 'floor', id: 'cancha-general', label: 'Cancha General', spacing: 1, zFrom: GOLDEN_Z + 18 * ROW + 1.5, estimated: true },
+    ...pacificoSectors,
+    ...andesSectors,
+    tribunaCentral,
+  ],
+}
+
+/** Cancha completa de pie, con el mismo escenario y la carpa de la mesa de sonido en su lugar. */
+export const estadioLaFloridaPie: Venue = {
+  ...estadioLaFlorida,
+  zones: { ...estadioLaFlorida.zones, Cancha: '#3178eb' },
+  sectors: [
+    { kind: 'floor', id: 'cancha', label: 'Cancha', spacing: 1, zFrom: STAGE_FRONT + 1.2, estimated: true },
     ...pacificoSectors,
     ...andesSectors,
     tribunaCentral,
