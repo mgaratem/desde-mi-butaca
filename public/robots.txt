@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://se-ve-butaca.vercel.app/sitemap.xml

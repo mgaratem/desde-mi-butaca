@@ -34,6 +34,20 @@ function writeUrl(venueId: string | null, seat: Seat | null) {
   history.replaceState(null, '', search ? `?${search}` : location.pathname)
 }
 
+const SITE = '¿Se ve desde mi butaca?'
+
+// Título y URL canónica según el lugar y el asiento elegidos
+function updateHead(venueId: string | null, seat: Seat | null) {
+  const entry = venues.find((v) => v.id === venueId)
+  document.title = seat
+    ? `${seatName(seat)} · ${entry?.name} | ${SITE}`
+    : entry
+      ? `${entry.name} en 3D: elige tu asiento | ${SITE}`
+      : `${SITE} · Mira el escenario en 3D desde tu asiento`
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+  if (canonical) canonical.href = `${location.origin}/${entry ? `?lugar=${entry.id}` : ''}`
+}
+
 const initial = readUrl()
 
 function App() {
@@ -42,7 +56,10 @@ function App() {
   const [hovered, setHovered] = useState<Seat | null>(null)
   const [view, setView] = useState<'overview' | 'seat'>(initial.seat ? 'seat' : 'overview')
 
-  useEffect(() => writeUrl(venueId, selected), [venueId, selected])
+  useEffect(() => {
+    writeUrl(venueId, selected)
+    updateHead(venueId, selected)
+  }, [venueId, selected])
 
   const select = (seat: Seat) => {
     setSelected(seat)
