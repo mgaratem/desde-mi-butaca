@@ -3,16 +3,18 @@ import type { Ring, RingRow, RingSector, Venue } from './types.ts'
 // Teatro Caupolicán, San Diego 850, Santiago.
 // Fuentes:
 // - Sectores y su forma: mapa de venta (Cancha, Palcos B–E, Platea Baja, Platea Alta).
-// - Alturas y cantidad de filas: fotos de la sala y del tour 360 de teatrocaupolican.cl.
+// - Alturas y cantidad de filas: fotos de la sala y del tour 360 de teatrocaupolican.cl. Las graderías
+//   son empinadas: unos 33° en Platea Baja y 39° en Platea Alta.
 // - Planta de 12 lados: plano de arquitectura del primer nivel publicado en Bibliocad.
 // Las entradas se venden por sector, sin fila ni asiento; todas las filas y butacas son estimadas.
 // Medidas supuestas: 0,50 m por asiento, 0,85 m por fila; cada sector ocupa el ángulo que muestra el mapa.
 // Asignación supuesta de palcos: B y C a la izquierda del público, D y E a la derecha.
 
 const rings: Ring[] = [
-  { id: 'palcos', name: 'Palcos', firstRow: 1, firstRowRadius: 10.8, rowDepth: 1.0, firstRowFloor: 0.6, rowRise: 0.35 },
-  { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 12.8, rowDepth: 0.85, firstRowFloor: 1.5, rowRise: 0.38 },
-  { id: 'platea-alta', name: 'Platea Alta', firstRow: 1, firstRowRadius: 22.6, rowDepth: 0.85, firstRowFloor: 6.4, rowRise: 0.45 },
+  { id: 'palcos', name: 'Palcos', firstRow: 1, firstRowRadius: 10.8, rowDepth: 1.0, firstRowFloor: 0.9, rowRise: 0.4 },
+  { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 12.8, rowDepth: 0.85, firstRowFloor: 2.6, rowRise: 0.55 },
+  { id: 'platea-alta', name: 'Platea Alta', firstRow: 1, firstRowRadius: 22.6, rowDepth: 0.85, firstRowFloor: 10.6, rowRise: 0.7,
+    walkwayFloor: 8.1 },
 ]
 const PITCH = 0.5
 
@@ -96,14 +98,30 @@ export const caupolican: Venue = {
   },
   wallRadius: 31.2,
   wallSides: 12,
-  wallHeight: 15,
-  roof: { kind: 'flat', height: 17 },
+  wallHeight: 20,
+  roof: { kind: 'flat', height: 22.5 },
+  // Las fotos desde las plateas miran hacia la cancha, bajo el nivel del escenario
+  focusHeight: 0,
   colors: { tier: '#3a1c22', wall: '#5e2a2e', band: '#7a3b36' },
+  // Salidas según las fotos de la sala: puertas a nivel de cancha en el muro bajo la Platea Baja,
+  // accesos bajo la Platea Alta desde el pasillo entre plateas y puertas del pasillo superior.
   exits: [
-    { id: 'superior-izq-fondo', deg: -150, radius: 31.2, floorY: 10.9, width: 1.8, height: 2.3 },
-    { id: 'superior-izq-lateral', deg: -90, radius: 31.2, floorY: 10.9, width: 1.8, height: 2.3 },
-    { id: 'superior-der-lateral', deg: 90, radius: 31.2, floorY: 10.9, width: 1.8, height: 2.3 },
-    { id: 'superior-der-fondo', deg: 150, radius: 31.2, floorY: 10.9, width: 1.8, height: 2.3 },
+    { id: 'cancha-izq-escenario', deg: -56, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
+    { id: 'cancha-der-escenario', deg: 56, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
+    { id: 'cancha-izq-fondo', deg: -158, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
+    { id: 'cancha-der-fondo', deg: 158, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
+    { id: 'cancha-izq-centro', deg: -170, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
+    { id: 'cancha-der-centro', deg: 170, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
+    { id: 'pasillo-izq-lateral', deg: -75, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
+    { id: 'pasillo-der-lateral', deg: 75, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
+    { id: 'pasillo-izq-diagonal', deg: -118, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
+    { id: 'pasillo-der-diagonal', deg: 118, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
+    { id: 'pasillo-izq-fondo', deg: -160, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
+    { id: 'pasillo-der-fondo', deg: 160, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
+    { id: 'superior-izq-fondo', deg: -150, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
+    { id: 'superior-izq-lateral', deg: -90, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
+    { id: 'superior-der-lateral', deg: 90, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
+    { id: 'superior-der-fondo', deg: 150, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
   ],
   stage: { frontZ: -7.6, backZ: -16, frontWidth: 15, backWidth: 13, height: 1.5 },
   sectors: [{ kind: 'floor', id: 'cancha', label: 'Cancha', spacing: 1.5, estimated: true }, ...ringSectors],

@@ -16,7 +16,7 @@ const lastRow = (venue: Venue, ring: Ring) =>
 const frontOf = (ring: Ring) => rowRadius(ring, ring.firstRow) - ring.rowDepth / 2
 const backOf = (venue: Venue, ring: Ring) => rowRadius(ring, lastRow(venue, ring)) + ring.rowDepth / 2
 /** Piso del pasillo que da acceso a la primera fila del anillo. */
-const walkwayOf = (ring: Ring) => ring.firstRowFloor - ring.rowRise
+const walkwayOf = (ring: Ring) => ring.walkwayFloor ?? ring.firstRowFloor - ring.rowRise
 
 /** Arco que ocupan los asientos de un anillo en cada lado, con margen para los extremos de las filas. */
 function ringArcs(seats: Seat[], venue: Venue, ring: Ring) {

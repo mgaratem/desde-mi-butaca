@@ -59,6 +59,8 @@ export interface Ring {
   rowDepth: number
   firstRowFloor: number
   rowRise: number
+  /** Piso del pasillo frente a la primera fila; por defecto, un escalón bajo ella. */
+  walkwayFloor?: number
 }
 
 export interface Exit {
@@ -101,6 +103,8 @@ export interface Venue {
   wallSides: number
   wallHeight: number
   roof: { kind: 'dome'; top: number } | { kind: 'flat'; height: number }
+  /** Altura sobre el escenario del punto al que mira la cámara desde una butaca; por defecto 2,5 m. */
+  focusHeight?: number
   colors: { tier: string; wall: string; band: string }
   /** Cabina de control sobre la salida de emergencia del fondo. */
   controlBooth?: { deg: number; width: number; frontRadius: number; height: number }

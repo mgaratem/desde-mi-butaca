@@ -16,7 +16,6 @@ export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
               <span className="name">{v.name}</span>
               <span className="where">{v.location}</span>
               <span className="count">{v.seatCount.toLocaleString('es-CL')} asientos</span>
-              {v.note && <span className="where">{v.note}</span>}
             </button>
           </li>
         ))}

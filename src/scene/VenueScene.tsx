@@ -35,14 +35,16 @@ function overviewOf(venue: Venue, aspect: number): Pose {
   return { pos: new Vector3(0, 34 * k, 40 * k), look: new Vector3(0, 1.5, -3), fov: 45 + 20 * narrow }
 }
 
-function stageFocus(venue: Venue) {
-  return new Vector3(0, venue.stage.height + 2.5, (venue.stage.frontZ + venue.stage.backZ) / 2)
+// De pie en la cancha se mira el escenario a la altura de siempre; `focusHeight` aplica a las butacas
+function stageFocus(venue: Venue, seat: Seat) {
+  const h = seat.standing ? 2.5 : (venue.focusHeight ?? 2.5)
+  return new Vector3(0, venue.stage.height + h, (venue.stage.frontZ + venue.stage.backZ) / 2)
 }
 const DURATION = 1.6 // segundos de la transición de cámara
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 function seatPose(venue: Venue, seat: Seat): Pose {
-  return { pos: eyeOf(seat), look: stageFocus(venue), fov: 60 }
+  return { pos: eyeOf(seat), look: stageFocus(venue, seat), fov: 60 }
 }
 
 /** Ajusta los controles al modo: órbita libre en la vista general, mirar alrededor desde el asiento. */
