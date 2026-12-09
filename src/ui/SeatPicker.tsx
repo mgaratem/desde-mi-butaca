@@ -1,16 +1,13 @@
 import { useMemo } from 'react'
 import type { Seat } from '../venues/types.ts'
-import { seats, venue } from '../scene/venueData.ts'
+import type { Sector, Venue } from '../venues/types.ts'
+import { useVenue } from '../scene/VenueContext.ts'
 
-const positions: Record<string, string> = { lateral: 'lateral', media: 'centro', fondo: 'fondo' }
-// Los sectores de anillo de un mismo lado comparten nombre; la posición los distingue en el menú
-const optionLabel = (id: string, label: string) => {
-  const pos = positions[id.split('-').at(-1)!]
-  return pos ? `${label} · ${pos}` : label
-}
+// Los sectores de anillo con el mismo nombre se distinguen por su posición
+const optionLabel = (s: Sector) => (s.kind === 'ring' && s.detail ? `${s.label} · ${s.detail}` : s.label)
 
-const groupOf = (sectorKind: 'ring' | 'pista', ring?: string) =>
-  sectorKind === 'pista' ? 'Pista' : (venue.rings.find((r) => r.id === ring)?.name ?? '')
+const groupOf = (venue: Venue, s: Sector) =>
+  s.kind === 'ring' ? (venue.rings.find((r) => r.id === s.ring)?.name ?? '') : 'Pista'
 
 interface Props {
   selected: Seat | null
@@ -19,17 +16,18 @@ interface Props {
 
 /** Sector → Fila → Asiento, en el orden en que la ticketera muestra la ubicación. */
 export function SeatPicker({ selected, onSelect }: Props) {
+  const { venue, seats } = useVenue()
   const groups = useMemo(() => {
     const map = new Map<string, { id: string; label: string }[]>()
     for (const s of venue.sectors) {
-      const g = groupOf(s.kind, s.kind === 'ring' ? s.ring : undefined)
-      map.set(g, [...(map.get(g) ?? []), { id: s.id, label: optionLabel(s.id, s.label) }])
+      const g = groupOf(venue, s)
+      map.set(g, [...(map.get(g) ?? []), { id: s.id, label: optionLabel(s) }])
     }
     return [...map]
-  }, [])
+  }, [venue])
 
   const sectorId = selected?.sectorId ?? ''
-  const inSector = useMemo(() => seats.filter((s) => s.sectorId === sectorId), [sectorId])
+  const inSector = useMemo(() => seats.filter((s) => s.sectorId === sectorId), [seats, sectorId])
   const rows = [...new Set(inSector.map((s) => s.row))].sort((a, b) => a - b)
   const numbers = inSector
     .filter((s) => s.row === selected?.row)
@@ -72,7 +70,7 @@ export function SeatPicker({ selected, onSelect }: Props) {
         </select>
       </label>
       <label>
-        Asiento
+        {selected?.standing ? 'Posición' : 'Asiento'}
         <select value={selected?.number ?? ''} disabled={!selected} onChange={(e) => pick(sectorId, selected!.row, Number(e.target.value))}>
           {numbers.map((n) => (
             <option key={n} value={n}>

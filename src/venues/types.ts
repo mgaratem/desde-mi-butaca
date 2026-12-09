@@ -13,6 +13,8 @@ export interface RingSector {
   /** Nombre del sector en el selector de asientos de la ticketera. */
   label: string
   ring: string
+  /** Posición dentro del anillo, para distinguir sectores con el mismo nombre en el selector. */
+  detail?: string
   fromDeg: number
   toDeg: number
   rows: RingRow[]
@@ -37,7 +39,17 @@ export interface PistaSector {
   estimated: boolean
 }
 
-export type Sector = RingSector | PistaSector
+/** Zona de pie: posiciones en grilla dentro del contorno de la pista. */
+export interface FloorSector {
+  kind: 'floor'
+  id: string
+  label: string
+  /** Distancia entre posiciones, en metros. */
+  spacing: number
+  estimated: boolean
+}
+
+export type Sector = RingSector | PistaSector | FloorSector
 
 export interface Ring {
   id: string
@@ -63,9 +75,16 @@ export interface Exit {
 export interface Venue {
   id: string
   name: string
+  /** Colores por zona (nombre del sector sin el sufijo de lado). */
+  zones: Record<string, string>
   seatPitch: number
   /** Ancho de los pasillos con escalera entre sectores de un mismo anillo. */
   aisleWidth: number
+  /**
+   * packed: los sectores de cada lado van contiguos, centrados en el arco del lado.
+   * mapped: cada sector se centra en su propio ángulo del mapa.
+   */
+  ringLayout: 'packed' | 'mapped'
   rings: Ring[]
   pista: {
     radius: number
@@ -73,11 +92,18 @@ export interface Venue {
     firstRowZ: number
     rowDepth: number
     centerAisle: number
+    /** Contorno de la pista en (x, z); si falta, se usa la D de `radius` y `frontZ`. */
+    outline?: [number, number][]
   }
   /** Radio interior del muro perimetral. */
   wallRadius: number
+  /** Lados del muro perimetral; 0 = circular. */
+  wallSides: number
+  wallHeight: number
+  roof: { kind: 'dome'; top: number } | { kind: 'flat'; height: number }
+  colors: { tier: string; wall: string; band: string }
   /** Cabina de control sobre la salida de emergencia del fondo. */
-  controlBooth: { deg: number; width: number; frontRadius: number; height: number }
+  controlBooth?: { deg: number; width: number; frontRadius: number; height: number }
   exits: Exit[]
   stage: {
     frontZ: number
@@ -93,8 +119,13 @@ export interface Seat {
   id: string
   sectorId: string
   label: string
+  zone: string
   row: number
   number: number
+  /** Posición de pie (zona sin butacas). */
+  standing: boolean
+  /** Rotación en Y hacia donde mira la persona. */
+  yaw: number
   x: number
   /** Altura del piso bajo el asiento. */
   floorY: number

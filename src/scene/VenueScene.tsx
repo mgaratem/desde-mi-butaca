@@ -3,17 +3,18 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { PerspectiveCamera, Vector3 } from 'three'
-import type { Seat } from '../venues/types.ts'
+import type { Seat, Venue } from '../venues/types.ts'
 import { Building } from './Building.tsx'
 import { Seats } from './Seats.tsx'
 import { Stage } from './Stage.tsx'
-import { venue } from './venueData.ts'
+import { useVenue } from './VenueContext.ts'
 
-const EYE_HEIGHT = 1.15 // ojos de una persona sentada, sobre el piso
-const STAGE_FOCUS = new Vector3(0, venue.stage.height + 2.5, (venue.stage.frontZ + venue.stage.backZ) / 2)
+// Altura de los ojos sobre el piso: persona sentada o de pie
+const EYE_SEATED = 1.15
+const EYE_STANDING = 1.6
 
 function eyeOf(seat: Seat) {
-  return new Vector3(seat.x, seat.floorY + EYE_HEIGHT, seat.z)
+  return new Vector3(seat.x, seat.floorY + (seat.standing ? EYE_STANDING : EYE_SEATED), seat.z)
 }
 
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>
@@ -24,23 +25,35 @@ interface Pose {
   fov: number
 }
 
-const OVERVIEW: Pose = { pos: new Vector3(0, 34, 40), look: new Vector3(0, 1.5, -3), fov: 45 }
+/**
+ * Vista general proporcional al tamaño del recinto (34 y 40 m para un muro de 24,6 m de radio).
+ * En pantallas verticales la cámara abre el ángulo y se aleja un poco para que quepa el ancho del recinto.
+ */
+function overviewOf(venue: Venue, aspect: number): Pose {
+  const narrow = Math.min(1, Math.max(0, (1.1 - aspect) / 0.65))
+  const k = (venue.wallRadius / 24.6) * (1 + 0.3 * narrow)
+  return { pos: new Vector3(0, 34 * k, 40 * k), look: new Vector3(0, 1.5, -3), fov: 45 + 20 * narrow }
+}
+
+function stageFocus(venue: Venue) {
+  return new Vector3(0, venue.stage.height + 2.5, (venue.stage.frontZ + venue.stage.backZ) / 2)
+}
 const DURATION = 1.6 // segundos de la transición de cámara
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
-function seatPose(seat: Seat): Pose {
-  return { pos: eyeOf(seat), look: STAGE_FOCUS.clone(), fov: 60 }
+function seatPose(venue: Venue, seat: Seat): Pose {
+  return { pos: eyeOf(seat), look: stageFocus(venue), fov: 60 }
 }
 
 /** Ajusta los controles al modo: órbita libre en la vista general, mirar alrededor desde el asiento. */
-function applyMode(c: OrbitControlsImpl, mode: 'overview' | 'seat' | 'moving', azimuth = 0) {
+function applyMode(c: OrbitControlsImpl, mode: 'overview' | 'seat' | 'moving', azimuth = 0, far = 75) {
   c.enabled = mode !== 'moving'
   c.enableDamping = mode !== 'moving'
   c.enableZoom = mode === 'overview'
   c.enablePan = mode === 'overview'
   c.rotateSpeed = mode === 'seat' ? -0.35 : 1
   c.minDistance = mode === 'overview' ? 6 : 0
-  c.maxDistance = mode === 'overview' ? 75 : Infinity
+  c.maxDistance = mode === 'overview' ? far : Infinity
   c.minPolarAngle = mode === 'seat' ? Math.PI * 0.2 : 0
   c.maxPolarAngle = mode === 'overview' ? Math.PI * 0.47 : mode === 'seat' ? Math.PI * 0.75 : Math.PI
   c.minAzimuthAngle = mode === 'seat' ? azimuth - 1.9 : -Infinity
@@ -50,6 +63,10 @@ function applyMode(c: OrbitControlsImpl, mode: 'overview' | 'seat' | 'moving', a
 /** Cámara con transición suave entre la vista general y los ojos del espectador. */
 function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | null }) {
   const get = useThree((s) => s.get)
+  const { venue } = useVenue()
+  const aspect = useThree((s) => s.size.width / s.size.height)
+  const OVERVIEW = overviewOf(venue, aspect)
+  const far = OVERVIEW.pos.length() * 1.4
   const controls = useRef<OrbitControlsImpl>(null)
   const anim = useRef<{ from: Pose; to: Pose; t: number } | null>(null)
   const savedOverview = useRef<Pose>(OVERVIEW)
@@ -63,7 +80,7 @@ function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | nul
       camera.fov = OVERVIEW.fov
       camera.updateProjectionMatrix()
       c.target.copy(OVERVIEW.look)
-      applyMode(c, 'overview')
+      applyMode(c, 'overview', 0, far)
       current.current = 'overview'
       // Con un asiento en el link, la cámara parte en la vista general y se acerca a él
       if (mode === 'overview') return
@@ -73,10 +90,11 @@ function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | nul
     }
     const dir = c.target.clone().sub(camera.position).normalize()
     const from: Pose = { pos: camera.position.clone(), look: camera.position.clone().addScaledVector(dir, 20), fov: camera.fov }
-    const to = mode === 'seat' && seat ? seatPose(seat) : savedOverview.current
+    const to = mode === 'seat' && seat ? seatPose(venue, seat) : savedOverview.current
     anim.current = { from, to, t: 0 }
     current.current = mode
     applyMode(c, 'moving')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [get, mode, seat])
 
   useFrame(({ camera }, dt) => {
@@ -99,7 +117,7 @@ function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | nul
         c.target.copy(a.to.pos).addScaledVector(dir, 0.05)
         applyMode(c, 'seat', Math.atan2(-dir.x, -dir.z))
       } else {
-        applyMode(c, 'overview')
+        applyMode(c, 'overview', 0, far)
       }
     }
   })
@@ -116,10 +134,11 @@ interface Props {
 }
 
 export function VenueScene({ selected, hovered, view, onHover, onSelect }: Props) {
+  const { venue } = useVenue()
   return (
-    <Canvas dpr={[1, 2]} gl={{ antialias: true }} camera={{ near: 0.05, far: 200 }}>
+    <Canvas dpr={[1, 2]} gl={{ antialias: true }} camera={{ near: 0.05, far: 250 }}>
       <color attach="background" args={['#07040d']} />
-      <fogExp2 attach="fog" args={['#0b0614', 0.012]} />
+      <fogExp2 attach="fog" args={['#0b0614', (0.012 * 24.6) / venue.wallRadius]} />
       <ambientLight intensity={0.35} color="#8a7bb0" />
       <hemisphereLight args={['#6d5bd0', '#120a1c', 0.5]} />
       <pointLight position={[0, 15, 6]} intensity={120} color="#c9b8ff" distance={40} />

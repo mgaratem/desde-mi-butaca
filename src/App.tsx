@@ -2,24 +2,23 @@ import { useEffect, useState } from 'react'
 import type { Seat } from './venues/types.ts'
 import { venues } from './venues/index.ts'
 import { VenueScene } from './scene/VenueScene.tsx'
-import { seats, venue } from './scene/venueData.ts'
+import { VenueContext } from './scene/VenueContext.ts'
 import { Footer } from './ui/Footer.tsx'
 import { SeatPicker } from './ui/SeatPicker.tsx'
 import { VenueMenu } from './ui/VenueMenu.tsx'
 
-const seatName = (s: Seat) => `${s.label} · Fila ${s.row} · Asiento ${s.number}`
+const seatName = (s: Seat) =>
+  s.standing ? `${s.label} · De pie, fila ${s.row} · Posición ${s.number}` : `${s.label} · Fila ${s.row} · Asiento ${s.number}`
 
 // Link directo: ?lugar=<id>&sector=<id>&fila=<n>&asiento=<n>
 function readUrl() {
   const q = new URLSearchParams(location.search)
-  const venueId = venues.some((v) => v.id === q.get('lugar')) ? q.get('lugar') : null
+  const entry = venues.find((v) => v.id === q.get('lugar'))
   const seat =
-    venueId === venue.id
-      ? (seats.find(
-          (s) => s.sectorId === q.get('sector') && s.row === Number(q.get('fila')) && s.number === Number(q.get('asiento')),
-        ) ?? null)
-      : null
-  return { venueId, seat }
+    entry?.seats.find(
+      (s) => s.sectorId === q.get('sector') && s.row === Number(q.get('fila')) && s.number === Number(q.get('asiento')),
+    ) ?? null
+  return { venueId: entry?.id ?? null, seat }
 }
 
 function writeUrl(venueId: string | null, seat: Seat | null) {
@@ -78,42 +77,48 @@ function App() {
   const entry = venues.find((v) => v.id === venueId)!
 
   return (
-    <main className={hovered && view === 'overview' ? 'app pointing' : 'app'}>
-      <VenueScene selected={selected} hovered={hovered} view={view} onHover={setHovered} onSelect={select} />
+    <VenueContext.Provider value={entry}>
+      <main className={hovered && view === 'overview' ? 'app pointing' : 'app'}>
+        <VenueScene key={entry.id} selected={selected} hovered={hovered} view={view} onHover={setHovered} onSelect={select} />
 
-      <header className="panel brand">
-        <h1>¿Se ve desde mi butaca?</h1>
-        <p>
-          {entry.name} · {entry.location}
-        </p>
-        <button className="link" onClick={leave}>
-          ← Cambiar lugar
-        </button>
-      </header>
+        <header className="panel brand">
+          <h1>¿Se ve desde mi butaca?</h1>
+          <p>
+            {entry.name} · {entry.location}
+          </p>
+          {entry.note && <p className="note">{entry.note}</p>}
+          <button className="link" onClick={leave}>
+            ← Cambiar lugar
+          </button>
+        </header>
 
-      <section className="panel info">
-        {view === 'overview' ? (
-          <>
-            <p className="seat">{hovered ? seatName(hovered) : 'Elige un asiento'}</p>
-            <p className="hint">Usa los menús o haz click en un asiento del modelo. Arrastra para girar y usa la rueda para acercarte.</p>
-            <SeatPicker selected={selected} onSelect={select} />
-            {selected && <button onClick={() => setView('seat')}>Volver a {seatName(selected)}</button>}
-          </>
-        ) : (
-          selected && (
+        <section className="panel info">
+          {view === 'overview' ? (
             <>
-              <p className="seat">{seatName(selected)}</p>
-              {selected.estimated && <p className="warn">Ubicación estimada: este sector no tiene datos de la ticketera.</p>}
-              <p className="hint">Arrastra para mirar alrededor.</p>
+              <p className="seat">{hovered ? seatName(hovered) : 'Elige un asiento'}</p>
+              <p className="hint">
+                <span className="pointer-only">Usa los menús o haz click en un asiento del modelo. Arrastra para girar y usa la rueda para acercarte.</span>
+                <span className="touch-only">Usa los menús o toca un asiento. Arrastra para girar y pellizca para acercarte.</span>
+              </p>
               <SeatPicker selected={selected} onSelect={select} />
-              <button onClick={() => setView('overview')}>Vista general</button>
+              {selected && <button onClick={() => setView('seat')}>Volver a {seatName(selected)}</button>}
             </>
-          )
-        )}
-      </section>
+          ) : (
+            selected && (
+              <>
+                <p className="seat">{seatName(selected)}</p>
+                {selected.estimated && <p className="warn">Ubicación estimada: la ticketera no publica filas ni asientos de este sector.</p>}
+                <p className="hint">Arrastra para mirar alrededor.</p>
+                <SeatPicker selected={selected} onSelect={select} />
+                <button onClick={() => setView('overview')}>Vista general</button>
+              </>
+            )
+          )}
+        </section>
 
-      <Footer className="overlay" />
-    </main>
+        <Footer className="overlay" />
+      </main>
+    </VenueContext.Provider>
   )
 }
 

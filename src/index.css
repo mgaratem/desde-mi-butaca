@@ -24,9 +24,25 @@ body,
   overflow: hidden;
 }
 
+/* Textos de ayuda según el dispositivo: mouse o pantalla táctil */
+.touch-only {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .pointer-only {
+    display: none;
+  }
+
+  .touch-only {
+    display: inline;
+  }
+}
+
 .app {
   position: relative;
   height: 100%;
+  touch-action: none;
 }
 
 .app.pointing canvas {
@@ -54,6 +70,11 @@ body,
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.brand .note {
+  font-size: 12px;
+  opacity: 0.75;
 }
 
 .brand p {
@@ -112,12 +133,13 @@ button.link {
 
 .picker {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
   margin: 8px 0 4px;
 }
 
 .picker label {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -126,13 +148,30 @@ button.link {
 }
 
 .picker select {
-  padding: 6px 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 30px 6px 10px;
+  appearance: none;
   font: inherit;
   font-size: 14px;
   color: var(--text);
-  background: rgba(10, 5, 20, 0.8);
+  background-color: rgba(10, 5, 20, 0.8);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+/* Flecha del menú, separada del borde derecho */
+.picker label::after {
+  content: '';
+  position: absolute;
+  right: 13px;
+  bottom: 14px;
+  width: 7px;
+  height: 7px;
+  border-right: 1.6px solid var(--muted);
+  border-bottom: 1.6px solid var(--muted);
+  transform: rotate(45deg);
+  pointer-events: none;
 }
 
 .picker select:disabled {
@@ -236,13 +275,67 @@ button.link {
 }
 
 @media (max-width: 560px) {
+  /* Paneles a todo el ancho, compactos, respetando los bordes seguros del teléfono */
+  .panel {
+    padding: 10px 14px;
+    border-radius: 12px;
+  }
+
+  .brand {
+    top: max(8px, env(safe-area-inset-top));
+    right: 8px;
+    left: 8px;
+  }
+
+  .brand h1 {
+    font-size: 16px;
+  }
+
+  .brand p {
+    font-size: 12px;
+  }
+
+  .brand .note {
+    display: none;
+  }
+
   .info {
-    bottom: 30px;
+    right: 8px;
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    left: 8px;
+    max-width: none;
+  }
+
+  .info .hint {
+    font-size: 12px;
+  }
+
+  .seat {
+    font-size: 15px;
+  }
+
+  .warn {
+    font-size: 12px;
+  }
+
+  /* 16 px evita que iOS haga zoom al enfocar un menú */
+  .picker select {
+    padding: 8px 28px 8px 10px;
+    font-size: 16px;
+  }
+
+  .picker label::after {
+    bottom: 18px;
   }
 
   .footer.overlay {
     right: 0;
+    bottom: calc(6px + env(safe-area-inset-bottom));
     left: 0;
     text-align: center;
+  }
+
+  .menu {
+    padding: calc(28px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
   }
 }

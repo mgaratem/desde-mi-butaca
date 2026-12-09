@@ -35,13 +35,15 @@ const rightRing: Omit<RingSector, 'id' | 'label'>[] = [
 
 const ringNames: Record<string, string> = { 'platea-alta': 'Platea Alta', 'platea-baja': 'Platea Baja' }
 const position = ['lateral', 'media', 'fondo']
+// Los sectores de un mismo lado comparten nombre en la ticketera; la posición los distingue en el selector
+const detail: Record<string, string> = { lateral: 'lateral', media: 'centro', fondo: 'fondo' }
 
 const ringSectors: RingSector[] = rightRing.flatMap((s, i) => {
   const name = ringNames[s.ring]
   const pos = position[i % 3]
   return [
-    { ...s, id: `${s.ring}-der-${pos}`, label: name },
-    { ...s, id: `${s.ring}-izq-${pos}`, label: `${name} B`, fromDeg: -s.toDeg, toDeg: -s.fromDeg },
+    { ...s, id: `${s.ring}-der-${pos}`, label: name, detail: detail[pos] },
+    { ...s, id: `${s.ring}-izq-${pos}`, label: `${name} B`, detail: detail[pos], fromDeg: -s.toDeg, toDeg: -s.fromDeg },
   ]
 })
 
@@ -62,8 +64,17 @@ const pistaSectors: Sector[] = pistaGroups.flatMap((g) => [
 export const cupula: Venue = {
   id: 'teatro-la-cupula',
   name: 'Teatro La Cúpula',
+  zones: {
+    'Ultimate VIP': '#8a4dff',
+    'Super VIP': '#ff8a3d',
+    VIP: '#3fd49a',
+    Golden: '#ff4f8b',
+    'Platea Baja': '#3aa8ff',
+    'Platea Alta': '#5b6cff',
+  },
   seatPitch: 0.52,
   aisleWidth: 1.1,
+  ringLayout: 'packed',
   rings: [
     { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 12.0, rowDepth: 0.9,
       firstRowFloor: 0.45, rowRise: 0.35 },
@@ -72,6 +83,10 @@ export const cupula: Venue = {
   ],
   pista: { radius: 10.0, frontZ: -8.0, firstRowZ: -4.8, rowDepth: 0.9, centerAisle: 1.2 },
   wallRadius: 24.6,
+  wallSides: 0,
+  wallHeight: 9.2,
+  roof: { kind: 'dome', top: 20 },
+  colors: { tier: '#2a2433', wall: '#6a6572', band: '#8a7f6a' },
   controlBooth: { deg: 180, width: 3.2, frontRadius: 18.75, height: 6.8 },
   // Salidas visibles en la foto desde el escenario y en el plano oficial (halls laterales y central):
   // emergencia bajo la cabina, puertas del pasillo superior alineadas con los pasillos de Platea Alta,

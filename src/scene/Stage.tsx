@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Group, MeshStandardMaterial, MeshBasicMaterial, SpotLight } from 'three'
 import { prism, trussGeometry } from './geometry.ts'
 import { screenTexture, skirtTexture } from './textures.ts'
-import { venue } from './venueData.ts'
+import { useVenue } from './VenueContext.ts'
 
 const BEAM_COLORS = ['#8f5bff', '#35c8ff', '#ff4fb0']
 const beamGeometry = new ConeGeometry(1.1, 14, 32, 1, true).translate(0, -7, 0)
@@ -77,7 +77,7 @@ function Spot({ position, target, angle, intensity, color }: { position: [number
 }
 
 export function Stage() {
-  const s = venue.stage
+  const s = useVenue().venue.stage
   const zb = s.backZ + 0.9
   const deck = useMemo(() => {
     const hf = s.frontWidth / 2, hb = s.backWidth / 2
@@ -89,8 +89,12 @@ export function Stage() {
     return t
   }, [])
 
-  const hanging = [-7.5, -5, -2.5, 0, 2.5, 5, 7.5]
-  const floorHeads = [-8, -6.8, -5.6, 5.6, 6.8, 8]
+  // Posiciones proporcionales al ancho del escenario (medidas originales para 18 m)
+  const k = s.frontWidth / 18
+  const hanging = [-7.5, -5, -2.5, 0, 2.5, 5, 7.5].map((x) => x * k)
+  const floorHeads = [-8, -6.8, -5.6, 5.6, 6.8, 8].map((x) => x * k)
+  const towerX = s.frontWidth / 2 + 1.2
+  const towerZ = (s.frontZ + s.backZ) / 2
 
   return (
     <group>
@@ -110,23 +114,23 @@ export function Stage() {
       })}
 
       {/* Estructura de fondo: torres, viga superior y pantallas */}
-      <Truss length={9.5} position={[-7.4, s.height, zb]} />
-      <Truss length={9.5} position={[7.4, s.height, zb]} />
-      <Truss length={14.8} position={[-7.4, s.height + 9.5, zb]} rotation={[0, 0, -Math.PI / 2]} />
+      <Truss length={9.5} position={[-7.4 * k, s.height, zb]} />
+      <Truss length={9.5} position={[7.4 * k, s.height, zb]} />
+      <Truss length={14.8 * k} position={[-7.4 * k, s.height + 9.5, zb]} rotation={[0, 0, -Math.PI / 2]} />
       <Screen width={10} height={5.6} position={[0, s.height + 4.6, zb + 0.2]} seed={3} />
       <Screen width={0.8} height={5.2} position={[-5.8, s.height + 4.4, zb + 0.25]} seed={9} />
       <Screen width={0.8} height={5.2} position={[5.8, s.height + 4.4, zb + 0.25]} seed={13} />
 
       {/* Torres laterales con pantallas */}
-      {[-1, 1].map((k) => (
-        <group key={k}>
-          <Truss length={7.5} position={[k * 10.2, 0, -11.5]} />
-          <Screen width={3.4} height={1.9} position={[k * 10.2, 5.6, -11.2]} rotationY={-k * 0.45} seed={20 + k} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Truss length={7.5} position={[side * towerX, 0, towerZ]} />
+          <Screen width={3.4} height={1.9} position={[side * towerX, 5.6, towerZ + 0.3]} rotationY={-side * 0.45} seed={20 + side} />
         </group>
       ))}
 
       {/* Truss frontal con cabezas móviles colgadas */}
-      <Truss length={18} position={[-9, 8.6, s.frontZ - 0.8]} rotation={[0, 0, -Math.PI / 2]} />
+      <Truss length={s.frontWidth} position={[-s.frontWidth / 2, 8.6, s.frontZ - 0.8]} rotation={[0, 0, -Math.PI / 2]} />
       {hanging.map((x, i) => (
         <MovingHead key={x} position={[x, 8.2, s.frontZ - 0.8]} color={BEAM_COLORS[i % 3]} phase={i * 0.9} down />
       ))}

@@ -2,11 +2,11 @@
 <html lang="es-CL">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>¿Se ve desde mi butaca? · Mira el escenario en 3D desde tu asiento</title>
     <meta
       name="description"
-      content="Elige tu asiento y mira en 3D cómo se ve el escenario antes de comprar tu entrada. Teatros y recintos de conciertos en Chile, partiendo por el Teatro La Cúpula."
+      content="Elige tu asiento y mira en 3D cómo se ve el escenario antes de comprar tu entrada. Teatros y recintos de conciertos en Chile: Teatro La Cúpula y Teatro Caupolicán."
     />
     <link rel="canonical" href="https://se-ve-butaca.vercel.app/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -52,6 +52,18 @@
               "addressCountry": "CL",
               "streetAddress": "Parque O'Higgins"
             }
+          },
+          {
+            "@type": "EventVenue",
+            "name": "Teatro Caupolicán",
+            "url": "https://se-ve-butaca.vercel.app/?lugar=teatro-caupolican",
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Santiago",
+              "addressRegion": "Región Metropolitana",
+              "addressCountry": "CL",
+              "streetAddress": "San Diego 850"
+            }
           }
         ]
       }
@@ -64,6 +76,7 @@
       <p>Elige tu asiento y mira en 3D cómo se ve el escenario antes de comprar tu entrada. Este sitio necesita JavaScript.</p>
       <ul>
         <li><a href="/?lugar=teatro-la-cupula">Teatro La Cúpula, Parque O'Higgins, Santiago</a></li>
+        <li><a href="/?lugar=teatro-caupolican">Teatro Caupolicán, San Diego 850, Santiago Centro</a></li>
       </ul>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
