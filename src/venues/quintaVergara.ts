@@ -3,7 +3,7 @@ import type { Ring, RingRow, RingSector, Venue } from './types.ts'
 // Anfiteatro Quinta Vergara, Viña del Mar, en su configuración del Festival de Viña.
 // Fuentes:
 // - Sectores, filas y numeración de cada fila: selector de asientos de venta.
-// - Ángulo de cada sector: mapa de venta. Los sectores de la platea son cuñas radiales con
+// - Ángulo de cada sector: mapa de sectores de venta. Los sectores de la platea son cuñas radiales con
 //   un vértice común, que es el centro de las filas de este archivo.
 // - Medidas y alturas: modelo 3D público del anfiteatro:
 //   escenario, caja escénica, muro del fondo, techo anular y pendientes de platea y galería.
@@ -40,7 +40,7 @@ function insideWall(r: number) {
   return c >= 1 ? 0 : c <= -1 ? 180 : (Math.acos(c) * 180) / Math.PI
 }
 
-// Butacas del selector por fila: rangos de números. En cada fila la numeración baja de izquierda
+// Butacas por fila: rangos de números. En cada fila la numeración baja de izquierda
 // a derecha del público.
 type Ranges = Record<number, string>
 

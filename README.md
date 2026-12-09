@@ -1,6 +1,6 @@
-# ¿Se ve desde mi butaca?
+# Desde Mi Butaca
 
-Sitio web para ver en 3D cómo se ve el escenario desde un asiento específico de teatros y estadios de conciertos en Chile, antes de comprar la entrada: https://se-ve-butaca.vercel.app
+Sitio web para ver en 3D cómo se ve el escenario desde un asiento específico de teatros y estadios de conciertos en Chile, antes de comprar la entrada: https://desdemibutaca.vercel.app
 
 ## Recintos
 

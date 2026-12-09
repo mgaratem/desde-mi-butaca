@@ -1,12 +1,14 @@
 import { upcoming, venues } from '../venues/index.ts'
+import { Donate } from './Donate.tsx'
 import { Footer } from './Footer.tsx'
 
 export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
   return (
     <main className="menu">
       <header>
-        <h1>¿Se ve desde mi butaca?</h1>
-        <p>Elige el lugar del concierto y mira el escenario desde tu asiento antes de comprar la entrada.</p>
+        <h1>Desde Mi Butaca</h1>
+        <p>¿No sabes cómo se verá el escenario desde tu asiento? Elige el recinto, busca tu fila y míralo en 3D antes de comprar la entrada.</p>
+        <Donate />
       </header>
       <ul className="venues">
         {venues.map((v) => (
@@ -29,6 +31,11 @@ export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
           </li>
         ))}
       </ul>
+      <p className="disclaimer">
+        Simulación referencial: las medidas, alturas y posiciones de los asientos son estimadas y pueden no coincidir
+        con el recinto real. Este sitio no tiene relación con los recintos, las ticketeras ni las productoras de los
+        eventos, ni con ninguna otra empresa; los nombres de recintos y sectores se usan solo para identificarlos.
+      </p>
       <Footer />
     </main>
   )

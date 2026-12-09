@@ -2,11 +2,11 @@ import type { PistaRow, RingRow, RingSector, Sector, Venue } from './types.ts'
 
 // Teatro La Cúpula, Parque O'Higgins, Santiago.
 // Fuentes:
-// - Ángulos de los sectores: mapa de ubicaciones del evento (mapa referencial de la ticketera).
-// - Filas y asientos de Platea Alta y pista: selector de asientos de la ticketera (evento nov. 2026).
+// - Ángulos de los sectores: mapa referencial de ubicaciones.
+// - Filas y asientos de Platea Alta y pista: selector de asientos de venta.
 // - Platea Baja: calculada por geometría con el ancho de asiento y los ángulos del mapa.
 //   Suma 322 asientos; la configuración oficial "mixta" del teatro declara 324 sillas de ruedo.
-// - Escenario: 155 m² según teatrolacupula.cl/servicios.
+// - Escenario: 155 m² según la ficha técnica publicada del teatro.
 // - Cabina de control y salida de emergencia al fondo, al centro: foto tomada desde el escenario.
 //   Por eso los sectores de fondo de Platea Alta terminan en ±174,3° en vez de ±177,8° (mapa).
 // Medidas supuestas: 0,52 m por asiento, 0,90 m por fila y pasillos de 1,1 m entre sectores.

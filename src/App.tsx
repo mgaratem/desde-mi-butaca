@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Seat } from './venues/types.ts'
 import { venues, withLayout } from './venues/index.ts'
 import { VenueScene } from './scene/VenueScene.tsx'
+import { Donate } from './ui/Donate.tsx'
 import { NavBar } from './ui/NavBar.tsx'
 import { VenueContext } from './scene/VenueContext.ts'
 import { walkInput } from './scene/walk.ts'
@@ -42,7 +43,7 @@ function writeUrl(venueId: string | null, layoutId: string | null, day: boolean,
   history.replaceState(null, '', search ? `?${search}` : location.pathname)
 }
 
-const SITE = '¿Se ve desde mi butaca?'
+const SITE = 'Desde Mi Butaca'
 
 // Título y URL canónica según el lugar y el asiento elegidos
 function updateHead(venueId: string | null, seat: Seat | null) {
@@ -161,14 +162,17 @@ function App() {
         </div>
 
         <header className="panel brand">
-          <h1>¿Se ve desde mi butaca?</h1>
+          <h1>Desde Mi Butaca</h1>
           <p>
             {entry.name} · {entry.location}
           </p>
           {entry.note && <p className="note">{entry.note}</p>}
-          <button className="link" onClick={leave}>
-            ← Cambiar lugar
-          </button>
+          <div className="brand-actions">
+            <button className="link" onClick={leave}>
+              ← Cambiar lugar
+            </button>
+            <Donate />
+          </div>
         </header>
 
         <section className="panel info">
@@ -188,7 +192,7 @@ function App() {
             selected && (
               <>
                 <p className="seat">{seatName(selected)}</p>
-                {selected.estimated && <p className="warn">Ubicación estimada: la ticketera no publica filas ni asientos de este sector.</p>}
+                {selected.estimated && <p className="warn">Ubicación estimada: este sector no tiene filas ni asientos numerados.</p>}
                 <p className="hint">
                   Arrastra para mirar alrededor.
                   {walking && (

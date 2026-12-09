@@ -57,14 +57,14 @@ export const venues: VenueEntry[] = [
   entry(quintaVergara, {
     kind: 'Anfiteatro',
     location: 'Viña del Mar',
-    note: 'Palcos y platea numerados como en el selector de venta; la galería son gradas de hormigón sin numerar: posiciones estimadas.',
+    note: 'Palcos y platea numerados; la galería son gradas de hormigón sin numerar: posiciones estimadas.',
   }),
   entry(
     santanderArena,
     {
       kind: 'Arena',
       location: "Parque O'Higgins, Santiago",
-      note: 'Sectores y butacas como en el selector de venta; alturas de las plateas y posiciones de pie estimadas.',
+      note: 'Sectores y butacas numerados; alturas de las plateas y posiciones de pie estimadas.',
     },
     [
       { id: 'butacas', label: 'Cancha con butacas', venue: santanderArena },

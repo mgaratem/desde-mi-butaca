@@ -3,17 +3,17 @@ import type { BoxSector, Exit, Ring, RingRow, RingSector, Venue } from './types.
 
 // Teatro Caupolicán, San Diego 850, Santiago.
 // Fuentes:
-// - Sectores y su forma: mapa de venta (Cancha, Palcos B–E, Platea Baja, Platea Alta).
-// - Alturas y cantidad de filas: fotos de la sala y del tour 360 de teatrocaupolican.cl. Las graderías
+// - Sectores y su forma: mapa referencial de venta (Cancha, Palcos B–E, Platea Baja, Platea Alta).
+// - Alturas y cantidad de filas: fotos de la sala y de su recorrido 360 publicado. Las graderías
 //   son empinadas: unos 33° en Platea Baja y 39° en Platea Alta.
-// - Planta de 12 lados: plano de arquitectura del primer nivel publicado en Bibliocad.
+// - Planta de 12 lados: plano de arquitectura del primer nivel, de acceso público.
 // Las entradas se venden por sector, sin fila ni asiento; todas las filas y butacas son estimadas.
 // Medidas supuestas: 0,50 m por asiento, 0,85 m por fila; cada sector ocupa el ángulo que muestra el mapa.
 // Planta baja según las fotos desde el escenario: alrededor de la cancha octogonal hay palcos de tres
 // filas sobre una plataforma con escalones negros al frente, cerrados por paredes de media altura. En cada esquina del octágono una escalera
 // gris sube desde la cancha a una salida del muro de madera que sostiene la Platea Baja.
 // Asignación supuesta de palcos: B y C a la izquierda del público, D y E a la derecha; el palco frente
-// al escenario no aparece en el mapa de la ticketera.
+// al escenario no aparece en el mapa de venta.
 
 const rings: Ring[] = [
   { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 14.4, rowDepth: 0.85, firstRowFloor: 4.4, rowRise: 0.55 },

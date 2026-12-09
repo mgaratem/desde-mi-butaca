@@ -3,11 +3,9 @@ import type { BlockSector, Ring, RingRow, RingSector, Venue } from './types.ts'
 
 // Santander Arena (ex Movistar Arena), Parque O'Higgins, Santiago, con escenario en un extremo.
 // Fuentes:
-// - Cancha, Platea Baja y Tribuna: selector de asientos de venta
-//    , con números por fila.
-// - Platea Alta: selector de asientos de venta, con el primer y el último número
-//   de cada fila.
-// - Ángulo de cada sector y ubicación del escenario: mapa de venta, que no está a escala.
+// - Cancha, Platea Baja y Tribuna: selectores de asientos de venta, con números por fila.
+// - Platea Alta: selector de asientos de venta, con el primer y el último número de cada fila.
+// - Ángulo de cada sector y ubicación del escenario: mapa de sectores de venta, que no está a escala.
 // - Medidas: modelo 3D público del recinto: cancha ovalada de 38 × 76 m,
 //   cúpula de 51,5 m de altura y platea baja que parte en el borde de la cancha.
 // - Fotos del recinto: platea baja sobre un muro alrededor de la cancha; el borde de la platea alta,
@@ -260,9 +258,9 @@ export const santanderArena: Venue = {
   sectors: [...cancha, ...plateaBaja, ...plateaAlta, ...tribuna],
 }
 
-// Cancha de pie con el escenario en el extremo, según el mapa de venta:
-// Cancha VIP frente al escenario y Cancha detrás de una valla. Las plateas son las mismas butacas;
-// sus nombres de sector cambian con cada evento y quedan los de la configuración modelada.
+// Cancha de pie con el escenario en el extremo, según el mapa de venta de esa configuración:
+// Cancha VIP frente al escenario y Cancha detrás de una valla. Las plateas son las mismas butacas, con
+// los nombres de sector de la configuración con butacas.
 export const santanderArenaPie: Venue = {
   ...santanderArena,
   zones: { ...santanderArena.zones, 'Cancha VIP': '#df9a00', Cancha: '#c33d3d' },
@@ -290,7 +288,7 @@ function relabel(s: RingSector, label: string, detail: string, keep?: [number, n
 
 const baja = (label: string, detail: string) => plateaBaja.find((s) => s.label === label && s.detail === detail)!
 
-// Escenario a media cancha mirando al fondo, según el mapa de venta:
+// Escenario a media cancha mirando al fondo, según el mapa de venta de esa configuración:
 // cancha de pie detrás del escenario y solo los sectores del fondo a la venta, con la numeración de
 // siempre. El escenario del mapa mide 26 m de ancho y 11 m de fondo.
 export const santanderArenaCentro: Venue = {

@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://se-ve-butaca.vercel.app/</loc>
+    <loc>https://desdemibutaca.vercel.app/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://se-ve-butaca.vercel.app/?lugar=teatro-la-cupula</loc>
+    <loc>https://desdemibutaca.vercel.app/?lugar=teatro-la-cupula</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://se-ve-butaca.vercel.app/?lugar=teatro-caupolican</loc>
+    <loc>https://desdemibutaca.vercel.app/?lugar=teatro-caupolican</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://se-ve-butaca.vercel.app/?lugar=quinta-vergara</loc>
+    <loc>https://desdemibutaca.vercel.app/?lugar=quinta-vergara</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://se-ve-butaca.vercel.app/?lugar=santander-arena</loc>
+    <loc>https://desdemibutaca.vercel.app/?lugar=santander-arena</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
