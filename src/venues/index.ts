@@ -19,15 +19,15 @@ export interface VenueEntry {
   seats: Seat[]
   /**
    * Configuraciones de la cancha que el recinto alterna según el evento; la primera es `venue`.
-   * `id` es el valor de `?cancha=` en la URL.
+   * `id` es el valor de `?cancha=` en la URL; `note`, si está, reemplaza la nota del recinto.
    */
-  layouts?: { id: string; label: string; venue: Venue; seats: Seat[] }[]
+  layouts?: { id: string; label: string; venue: Venue; seats: Seat[]; note?: string }[]
 }
 
 function entry(
   venue: Venue,
   info: Omit<VenueEntry, 'id' | 'name' | 'seatCount' | 'venue' | 'seats' | 'layouts'>,
-  layouts?: { id: string; label: string; venue: Venue }[],
+  layouts?: { id: string; label: string; venue: Venue; note?: string }[],
 ): VenueEntry {
   const seats = layoutSeats(venue)
   return {
@@ -44,8 +44,10 @@ function entry(
 /** El recinto con la configuración de cancha `layoutId`, o la primera si no la tiene. */
 export function withLayout(entry: VenueEntry, layoutId: string | null): VenueEntry {
   const l = entry.layouts?.find((l) => l.id === layoutId)
-  return l ? { ...entry, venue: l.venue, seats: l.seats } : entry
+  return l ? { ...entry, venue: l.venue, seats: l.seats, note: l.note ?? entry.note } : entry
 }
+
+const ESTADIO_NACIONAL_PIE = 'Pacífico numerado; cancha de pie, Andes, Galería y Pacífico Lateral sin numerar: posiciones estimadas.'
 
 /** Lugares disponibles en el menú inicial. `id` es el valor de `?lugar=` en la URL. */
 export const venues: VenueEntry[] = [
@@ -82,16 +84,17 @@ export const venues: VenueEntry[] = [
     },
     [
       { id: 'butacas', label: 'Cancha con butacas', venue: estadioNacional },
-      { id: 'pie', label: 'Cancha de pie', venue: estadioNacionalPie },
-      { id: 'pasarela', label: 'Escenario con pasarela larga', venue: estadioNacionalPasarela },
-      { id: 'centro', label: 'Escenario al centro', venue: estadioNacionalCentro },
+      { id: 'pie', label: 'Cancha de pie', venue: estadioNacionalPie, note: ESTADIO_NACIONAL_PIE },
+      { id: 'pasarela', label: 'Escenario con pasarela larga', venue: estadioNacionalPasarela, note: ESTADIO_NACIONAL_PIE },
+      { id: 'centro', label: 'Escenario al centro', venue: estadioNacionalCentro, note: ESTADIO_NACIONAL_PIE },
     ],
   ),
 ]
 
 /** Lugares pendientes de modelar: aparecen en el menú como próximamente, sin vista 3D. */
 export const upcoming: Pick<VenueEntry, 'name' | 'kind'>[] = [
-  { name: 'Estadio La Florida', kind: 'Estadio' },
+  { name: 'Estadio Monumental', kind: 'Estadio' },
+  { name: 'Estadio Bicentenario Municipal de La Florida', kind: 'Estadio' },
   { name: 'Teatro Coliseo', kind: 'Teatro' },
   { name: 'Teatro Teletón', kind: 'Teatro' },
   { name: 'Teatro Nescafé de las Artes', kind: 'Teatro' },
