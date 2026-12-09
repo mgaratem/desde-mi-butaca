@@ -65,7 +65,8 @@ function CameraRig({ mode, seat }: { mode: 'overview' | 'seat'; seat: Seat | nul
       c.target.copy(OVERVIEW.look)
       applyMode(c, 'overview')
       current.current = 'overview'
-      return
+      // Con un asiento en el link, la cámara parte en la vista general y se acerca a él
+      if (mode === 'overview') return
     }
     if (current.current === 'overview' && !anim.current) {
       savedOverview.current = { pos: camera.position.clone(), look: c.target.clone(), fov: camera.fov }
