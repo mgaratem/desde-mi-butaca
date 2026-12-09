@@ -1,0 +1,75 @@
+import type { PistaRow, RingRow, RingSector, Sector, Venue } from './types.ts'
+
+// Teatro La Cúpula, Parque O'Higgins, Santiago.
+// Fuentes:
+// - Ángulos de los sectores: mapa de ubicaciones del evento (mapa referencial de la ticketera).
+// - Filas y asientos de Platea Alta y pista: selector de asientos de la ticketera (evento nov. 2026).
+// - Platea Baja: calculada por geometría con el ancho de asiento y los ángulos del mapa.
+//   Suma 322 asientos; la configuración oficial "mixta" del teatro declara 324 sillas de ruedo.
+// - Escenario: 155 m² según teatrolacupula.cl/servicios.
+// Medidas supuestas: 0,52 m por asiento, 0,90 m por fila y pasillos de 1,1 m entre sectores.
+// El radio de la fila 5 (18,4 m) es el mínimo con que la fila 9 completa de cada lado cabe en el arco del mapa.
+// El mapa solo fija el orden de los sectores y el arco total de cada lado; dentro de él, los sectores van
+// contiguos y cada fila queda centrada en ese arco.
+
+const r = (row: number, seats: number): RingRow => ({ row, seats })
+const p = (row: number, from: number, to: number, estimated = false): PistaRow =>
+  estimated ? { row, from, to, estimated } : { row, from, to }
+
+// Lado derecho del público. El lado izquierdo es el espejo (ángulos negativos, sufijo "B").
+const rightRing: Omit<RingSector, 'id' | 'label'>[] = [
+  { kind: 'ring', ring: 'platea-alta', fromDeg: 74.7, toDeg: 101.5, estimated: false,
+    rows: [r(5, 15), r(6, 17), r(7, 18), r(8, 19), r(9, 20)] },
+  { kind: 'ring', ring: 'platea-alta', fromDeg: 103.0, toDeg: 140.3, estimated: false,
+    rows: [r(5, 23), r(6, 24), r(7, 26), r(8, 28), r(9, 29)] },
+  { kind: 'ring', ring: 'platea-alta', fromDeg: 142.0, toDeg: 177.8, estimated: false,
+    rows: [r(5, 19), r(6, 20), r(7, 21), r(8, 23), r(9, 23)] },
+  { kind: 'ring', ring: 'platea-baja', fromDeg: 69.5, toDeg: 101.7, estimated: true,
+    rows: [r(1, 11), r(2, 12), r(3, 13), r(4, 14)] },
+  { kind: 'ring', ring: 'platea-baja', fromDeg: 104.2, toDeg: 141.6, estimated: true,
+    rows: [r(1, 13), r(2, 15), r(3, 16), r(4, 17)] },
+  { kind: 'ring', ring: 'platea-baja', fromDeg: 144.2, toDeg: 176.5, estimated: true,
+    rows: [r(1, 11), r(2, 12), r(3, 13), r(4, 14)] },
+]
+
+const ringNames: Record<string, string> = { 'platea-alta': 'Platea Alta', 'platea-baja': 'Platea Baja' }
+const position = ['lateral', 'media', 'fondo']
+
+const ringSectors: RingSector[] = rightRing.flatMap((s, i) => {
+  const name = ringNames[s.ring]
+  const pos = position[i % 3]
+  return [
+    { ...s, id: `${s.ring}-der-${pos}`, label: name },
+    { ...s, id: `${s.ring}-izq-${pos}`, label: `${name} B`, fromDeg: -s.toDeg, toDeg: -s.fromDeg },
+  ]
+})
+
+// Filas de la pista por mitad; ambas mitades son simétricas en el selector.
+const pistaGroups: { id: string; label: string; rows: PistaRow[]; estimated: boolean }[] = [
+  { id: 'ultimate-vip', label: 'Ultimate VIP', rows: [p(1, 8, 15, true)], estimated: true },
+  { id: 'super-vip', label: 'Super VIP', estimated: false,
+    rows: [p(2, 8, 15), p(3, 0, 15), p(4, 0, 16), p(5, 0, 16), p(6, 0, 16), p(7, 0, 15)] },
+  { id: 'vip', label: 'VIP', estimated: false, rows: [p(8, 0, 14), p(9, 0, 13), p(10, 0, 12)] },
+  { id: 'golden', label: 'Golden', estimated: false, rows: [p(11, 0, 10), p(12, 0, 8), p(13, 0, 4)] },
+]
+
+const pistaSectors: Sector[] = pistaGroups.flatMap((g) => [
+  { kind: 'pista', id: `${g.id}-a`, label: `${g.label} A`, side: 'right', rows: g.rows, estimated: g.estimated },
+  { kind: 'pista', id: `${g.id}-b`, label: `${g.label} B`, side: 'left', rows: g.rows, estimated: g.estimated },
+])
+
+export const cupula: Venue = {
+  id: 'teatro-la-cupula',
+  name: 'Teatro La Cúpula',
+  seatPitch: 0.52,
+  aisleWidth: 1.1,
+  rings: [
+    { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 12.0, rowDepth: 0.9,
+      firstRowFloor: 0.45, rowRise: 0.35 },
+    { id: 'platea-alta', name: 'Platea Alta', firstRow: 5, firstRowRadius: 18.4, rowDepth: 0.9,
+      firstRowFloor: 2.4, rowRise: 0.42 },
+  ],
+  pista: { radius: 10.0, frontZ: -5.5, firstRowZ: -4.8, rowDepth: 0.9, centerAisle: 1.2 },
+  stage: { frontZ: -8.0, backZ: -17.0, frontWidth: 18.0, backWidth: 16.0, height: 1.1 },
+  sectors: [...pistaSectors, ...ringSectors],
+}
