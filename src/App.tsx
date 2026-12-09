@@ -3,6 +3,7 @@ import type { Seat } from './venues/types.ts'
 import { venues } from './venues/index.ts'
 import { VenueScene } from './scene/VenueScene.tsx'
 import { seats, venue } from './scene/venueData.ts'
+import { Footer } from './ui/Footer.tsx'
 import { SeatPicker } from './ui/SeatPicker.tsx'
 import { VenueMenu } from './ui/VenueMenu.tsx'
 
@@ -93,6 +94,8 @@ function App() {
           )
         )}
       </section>
+
+      <Footer className="overlay" />
     </main>
   )
 }

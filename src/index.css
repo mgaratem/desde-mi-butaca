@@ -215,3 +215,34 @@ button.link {
   font-size: 13px;
   color: var(--muted);
 }
+
+.footer {
+  max-width: 880px;
+  margin: 32px auto 0;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.footer a {
+  color: inherit;
+}
+
+.footer.overlay {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .info {
+    bottom: 30px;
+  }
+
+  .footer.overlay {
+    right: 0;
+    left: 0;
+    text-align: center;
+  }
+}

@@ -1,4 +1,5 @@
 import { venues } from '../venues/index.ts'
+import { Footer } from './Footer.tsx'
 
 export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
   return (
@@ -19,6 +20,7 @@ export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
           </li>
         ))}
       </ul>
+      <Footer />
     </main>
   )
 }
