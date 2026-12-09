@@ -7,10 +7,11 @@ import type { PistaRow, RingRow, RingSector, Sector, Venue } from './types.ts'
 // - Platea Baja: calculada por geometría con el ancho de asiento y los ángulos del mapa.
 //   Suma 322 asientos; la configuración oficial "mixta" del teatro declara 324 sillas de ruedo.
 // - Escenario: 155 m² según teatrolacupula.cl/servicios.
+// - Cabina de control y salida de emergencia al fondo, al centro: foto tomada desde el escenario.
+//   Por eso los sectores de fondo de Platea Alta terminan en ±174,3° en vez de ±177,8° (mapa).
 // Medidas supuestas: 0,52 m por asiento, 0,90 m por fila y pasillos de 1,1 m entre sectores.
-// El radio de la fila 5 (18,4 m) es el mínimo con que la fila 9 completa de cada lado cabe en el arco del mapa.
-// El mapa solo fija el orden de los sectores y el arco total de cada lado; dentro de él, los sectores van
-// contiguos y cada fila queda centrada en ese arco.
+// Con la fila 5 a 19,2 m los sectores de Platea Alta caben en el arco de cada lado sin tocar la cabina.
+// El mapa fija el orden de los sectores y el arco total de cada lado; los pasillos van en líneas radiales.
 
 const r = (row: number, seats: number): RingRow => ({ row, seats })
 const p = (row: number, from: number, to: number, estimated = false): PistaRow =>
@@ -22,7 +23,7 @@ const rightRing: Omit<RingSector, 'id' | 'label'>[] = [
     rows: [r(5, 15), r(6, 17), r(7, 18), r(8, 19), r(9, 20)] },
   { kind: 'ring', ring: 'platea-alta', fromDeg: 103.0, toDeg: 140.3, estimated: false,
     rows: [r(5, 23), r(6, 24), r(7, 26), r(8, 28), r(9, 29)] },
-  { kind: 'ring', ring: 'platea-alta', fromDeg: 142.0, toDeg: 177.8, estimated: false,
+  { kind: 'ring', ring: 'platea-alta', fromDeg: 142.0, toDeg: 174.3, estimated: false,
     rows: [r(5, 19), r(6, 20), r(7, 21), r(8, 23), r(9, 23)] },
   { kind: 'ring', ring: 'platea-baja', fromDeg: 69.5, toDeg: 101.7, estimated: true,
     rows: [r(1, 11), r(2, 12), r(3, 13), r(4, 14)] },
@@ -66,10 +67,24 @@ export const cupula: Venue = {
   rings: [
     { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 12.0, rowDepth: 0.9,
       firstRowFloor: 0.45, rowRise: 0.35 },
-    { id: 'platea-alta', name: 'Platea Alta', firstRow: 5, firstRowRadius: 18.4, rowDepth: 0.9,
+    { id: 'platea-alta', name: 'Platea Alta', firstRow: 5, firstRowRadius: 19.2, rowDepth: 0.9,
       firstRowFloor: 2.4, rowRise: 0.42 },
   ],
-  pista: { radius: 10.0, frontZ: -5.5, firstRowZ: -4.8, rowDepth: 0.9, centerAisle: 1.2 },
+  pista: { radius: 10.0, frontZ: -8.0, firstRowZ: -4.8, rowDepth: 0.9, centerAisle: 1.2 },
+  wallRadius: 24.6,
+  controlBooth: { deg: 180, width: 3.2, frontRadius: 18.75, height: 6.8 },
+  // Salidas visibles en la foto desde el escenario y en el plano oficial (halls laterales y central):
+  // emergencia bajo la cabina, puertas del pasillo superior alineadas con los pasillos de Platea Alta,
+  // y accesos a nivel de pista junto al escenario.
+  exits: [
+    { id: 'emergencia-fondo', deg: 180, radius: 18.75, floorY: 1.98, width: 2.0, height: 2.3 },
+    { id: 'superior-izq-fondo', deg: -142.6, radius: 24.6, floorY: 4.5, width: 1.8, height: 2.3 },
+    { id: 'superior-izq-media', deg: -101.2, radius: 24.6, floorY: 4.5, width: 1.8, height: 2.3 },
+    { id: 'superior-der-media', deg: 101.2, radius: 24.6, floorY: 4.5, width: 1.8, height: 2.3 },
+    { id: 'superior-der-fondo', deg: 142.6, radius: 24.6, floorY: 4.5, width: 1.8, height: 2.3 },
+    { id: 'pista-izq', deg: -62, radius: 24.6, floorY: 0, width: 2.4, height: 2.6 },
+    { id: 'pista-der', deg: 62, radius: 24.6, floorY: 0, width: 2.4, height: 2.6 },
+  ],
   stage: { frontZ: -8.0, backZ: -17.0, frontWidth: 18.0, backWidth: 16.0, height: 1.1 },
   sectors: [...pistaSectors, ...ringSectors],
 }

@@ -1,0 +1,143 @@
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Group, MeshStandardMaterial, MeshBasicMaterial, SpotLight } from 'three'
+import { prism, trussGeometry } from './geometry.ts'
+import { screenTexture, skirtTexture } from './textures.ts'
+import { venue } from './venueData.ts'
+
+const BEAM_COLORS = ['#8f5bff', '#35c8ff', '#ff4fb0']
+const beamGeometry = new ConeGeometry(1.1, 14, 32, 1, true).translate(0, -7, 0)
+const trussMat = new MeshStandardMaterial({ color: '#2a2a33', metalness: 0.8, roughness: 0.35 })
+const fixtureMat = new MeshStandardMaterial({ color: '#111116', metalness: 0.6, roughness: 0.4 })
+
+function Truss({ length, position, rotation = [0, 0, 0] }: { length: number; position: [number, number, number]; rotation?: [number, number, number] }) {
+  const geometry = useMemo(() => trussGeometry(length), [length])
+  return <mesh geometry={geometry} material={trussMat} position={position} rotation={rotation} />
+}
+
+function Screen({ width, height, position, rotationY = 0, seed }: { width: number; height: number; position: [number, number, number]; rotationY?: number; seed: number }) {
+  const map = useMemo(() => screenTexture(seed), [seed])
+  return (
+    <group position={position} rotation-y={rotationY}>
+      <mesh position-z={-0.06}>
+        <boxGeometry args={[width + 0.2, height + 0.2, 0.1]} />
+        <meshStandardMaterial color="#0a0a0f" />
+      </mesh>
+      <mesh>
+        <planeGeometry args={[width, height]} />
+        <meshBasicMaterial map={map} color={new Color(1.5, 1.5, 1.5)} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Cabeza móvil con haz de luz; `down` cuelga del truss, si no apunta hacia arriba desde el piso. */
+function MovingHead({ position, color, phase, down }: { position: [number, number, number]; color: string; phase: number; down: boolean }) {
+  const beam = useRef<Group>(null)
+  const material = useMemo(
+    () => new MeshBasicMaterial({ color, transparent: true, opacity: 0.07, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
+    [color],
+  )
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime * 0.5 + phase
+    if (beam.current) {
+      beam.current.rotation.x = (down ? 0.55 : Math.PI - 0.35) + Math.sin(t) * 0.35
+      beam.current.rotation.z = Math.cos(t * 0.8) * 0.45
+    }
+  })
+  return (
+    <group position={position}>
+      <mesh material={fixtureMat}>
+        <boxGeometry args={[0.35, 0.35, 0.35]} />
+      </mesh>
+      <group ref={beam}>
+        <mesh geometry={beamGeometry} material={material} />
+        <mesh position-y={-0.2}>
+          <sphereGeometry args={[0.09, 8, 8]} />
+          <meshBasicMaterial color={new Color(color).multiplyScalar(5)} toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+function Spot({ position, target, angle, intensity, color }: { position: [number, number, number]; target: [number, number, number]; angle: number; intensity: number; color: string }) {
+  const light = useMemo(() => {
+    const l = new SpotLight(color, intensity, 30, angle, 0.6)
+    l.position.set(...position)
+    l.target.position.set(...target)
+    return l
+  }, [position, target, angle, intensity, color])
+  return (
+    <>
+      <primitive object={light} />
+      <primitive object={light.target} />
+    </>
+  )
+}
+
+export function Stage() {
+  const s = venue.stage
+  const zb = s.backZ + 0.9
+  const deck = useMemo(() => {
+    const hf = s.frontWidth / 2, hb = s.backWidth / 2
+    return prism([[-hf, s.frontZ], [hf, s.frontZ], [hb, s.backZ], [-hb, s.backZ]], s.height)
+  }, [s])
+  const skirt = useMemo(() => {
+    const t = skirtTexture()
+    t.repeat.set(0.12, 0.8)
+    return t
+  }, [])
+
+  const hanging = [-7.5, -5, -2.5, 0, 2.5, 5, 7.5]
+  const floorHeads = [-8, -6.8, -5.6, 5.6, 6.8, 8]
+
+  return (
+    <group>
+      <mesh geometry={deck}>
+        <meshStandardMaterial attach="material-0" color="#16111f" metalness={0.3} roughness={0.35} />
+        <meshBasicMaterial attach="material-1" map={skirt} color={new Color(1.3, 1.3, 1.3)} toneMapped={false} />
+      </mesh>
+      {/* Escalera central de acceso al escenario */}
+      {[0, 1, 2, 3].map((i) => {
+        const h = (s.height * (4 - i)) / 4
+        return (
+          <mesh key={i} position={[0, h / 2, s.frontZ + 0.3 * (i + 0.5)]}>
+            <boxGeometry args={[2.6, h, 0.3]} />
+            <meshStandardMaterial color="#2a2236" roughness={0.6} />
+          </mesh>
+        )
+      })}
+
+      {/* Estructura de fondo: torres, viga superior y pantallas */}
+      <Truss length={9.5} position={[-7.4, s.height, zb]} />
+      <Truss length={9.5} position={[7.4, s.height, zb]} />
+      <Truss length={14.8} position={[-7.4, s.height + 9.5, zb]} rotation={[0, 0, -Math.PI / 2]} />
+      <Screen width={10} height={5.6} position={[0, s.height + 4.6, zb + 0.2]} seed={3} />
+      <Screen width={0.8} height={5.2} position={[-5.8, s.height + 4.4, zb + 0.25]} seed={9} />
+      <Screen width={0.8} height={5.2} position={[5.8, s.height + 4.4, zb + 0.25]} seed={13} />
+
+      {/* Torres laterales con pantallas */}
+      {[-1, 1].map((k) => (
+        <group key={k}>
+          <Truss length={7.5} position={[k * 10.2, 0, -11.5]} />
+          <Screen width={3.4} height={1.9} position={[k * 10.2, 5.6, -11.2]} rotationY={-k * 0.45} seed={20 + k} />
+        </group>
+      ))}
+
+      {/* Truss frontal con cabezas móviles colgadas */}
+      <Truss length={18} position={[-9, 8.6, s.frontZ - 0.8]} rotation={[0, 0, -Math.PI / 2]} />
+      {hanging.map((x, i) => (
+        <MovingHead key={x} position={[x, 8.2, s.frontZ - 0.8]} color={BEAM_COLORS[i % 3]} phase={i * 0.9} down />
+      ))}
+      {floorHeads.map((x, i) => (
+        <MovingHead key={x} position={[x, s.height + 0.2, s.frontZ - 0.6]} color={BEAM_COLORS[(i + 1) % 3]} phase={i * 1.3} down={false} />
+      ))}
+
+      <Spot position={[0, 8.4, s.frontZ - 0.5]} target={[0, s.height, -12]} angle={0.7} intensity={180} color="#b58cff" />
+      <Spot position={[-6, 8.4, s.frontZ - 0.5]} target={[-3, s.height, -13]} angle={0.5} intensity={120} color="#4fc3ff" />
+      <Spot position={[6, 8.4, s.frontZ - 0.5]} target={[3, s.height, -13]} angle={0.5} intensity={120} color="#ff5fb8" />
+      <pointLight position={[0, s.height + 4.5, zb + 2]} intensity={40} color="#7a4dff" distance={18} />
+    </group>
+  )
+}

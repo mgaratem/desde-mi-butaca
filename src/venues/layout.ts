@@ -1,6 +1,56 @@
-import type { RingSector, Seat, Venue } from './types.ts'
+import type { Ring, RingSector, Seat, Venue } from './types.ts'
 
 const rad = (deg: number) => (deg * Math.PI) / 180
+const deg = (r: number) => (r * 180) / Math.PI
+
+export const rowRadius = (ring: Ring, row: number) => ring.firstRowRadius + (row - ring.firstRow) * ring.rowDepth
+export const rowFloor = (ring: Ring, row: number) => ring.firstRowFloor + (row - ring.firstRow) * ring.rowRise
+
+interface SideLayout {
+  ring: Ring
+  sectors: RingSector[]
+  /** Límites angulares (rad) de cada sector: los pasillos quedan entre ellos, en líneas radiales. */
+  bounds: [number, number][]
+  /** Ángulos (grados) de los pasillos entre sectores. */
+  aisles: number[]
+}
+
+// Sectores de anillo agrupados por anillo y lado. Cada sector ocupa el ángulo que necesita su fila
+// más exigente; los pasillos van entre sectores en líneas radiales, con su ancho medido en la
+// primera fila, y el conjunto se centra en el arco que el mapa asigna a ese lado. En cada fila
+// los asientos se centran dentro del ángulo de su sector.
+function ringSides(venue: Venue): SideLayout[] {
+  const groups = new Map<string, RingSector[]>()
+  for (const s of venue.sectors) {
+    if (s.kind !== 'ring') continue
+    const key = `${s.ring}:${Math.sign(s.fromDeg + s.toDeg)}`
+    groups.set(key, [...(groups.get(key) ?? []), s])
+  }
+  return [...groups.values()].map((sectors) => {
+    sectors.sort((a, b) => a.fromDeg - b.fromDeg)
+    const ring = venue.rings.find((r) => r.id === sectors[0].ring)!
+    const sideMid = rad((sectors[0].fromDeg + sectors[sectors.length - 1].toDeg) / 2)
+    const need = sectors.map((s) => Math.max(...s.rows.map((r) => (r.seats * venue.seatPitch) / rowRadius(ring, r.row))))
+    const aisleAngle = venue.aisleWidth / rowRadius(ring, ring.firstRow)
+    let cursor = sideMid - (need.reduce((a, b) => a + b, 0) + (sectors.length - 1) * aisleAngle) / 2
+    const bounds: [number, number][] = []
+    const aisles: number[] = []
+    sectors.forEach((_, k) => {
+      bounds.push([cursor, cursor + need[k]])
+      cursor += need[k]
+      if (k < sectors.length - 1) {
+        aisles.push(deg(cursor + aisleAngle / 2))
+        cursor += aisleAngle
+      }
+    })
+    return { ring, sectors, bounds, aisles }
+  })
+}
+
+/** Ángulos de los pasillos con escalera de cada anillo, para dibujar las escaleras. */
+export function ringAisles(venue: Venue) {
+  return ringSides(venue).map(({ ring, aisles }) => ({ ring: ring.id, aisles }))
+}
 
 // La numeración de cada fila va de izquierda a derecha según el público mirando al escenario,
 // igual que el orden del selector de la ticketera. En los anillos, la izquierda del público
@@ -9,47 +59,28 @@ export function layoutSeats(venue: Venue): Seat[] {
   const seats: Seat[] = []
   const pitch = venue.seatPitch
 
-  // Sectores de anillo agrupados por anillo y lado; cada fila del grupo se reparte de forma
-  // contigua (asientos + pasillos) y centrada en el arco total que el mapa asigna a ese lado.
-  const groups = new Map<string, RingSector[]>()
-  for (const s of venue.sectors) {
-    if (s.kind !== 'ring') continue
-    const key = `${s.ring}:${Math.sign(s.fromDeg + s.toDeg)}`
-    groups.set(key, [...(groups.get(key) ?? []), s])
-  }
-  for (const group of groups.values()) {
-    group.sort((a, b) => a.fromDeg - b.fromDeg)
-    const ring = venue.rings.find((r) => r.id === group[0].ring)!
-    const sideMid = rad((group[0].fromDeg + group[group.length - 1].toDeg) / 2)
-    const rows = [...new Set(group.flatMap((s) => s.rows.map((r) => r.row)))]
-    for (const row of rows) {
-      const radius = ring.firstRowRadius + (row - ring.firstRow) * ring.rowDepth
-      const floorY = ring.firstRowFloor + (row - ring.firstRow) * ring.rowRise
-      const parts = group.flatMap((s) => {
-        const n = s.rows.find((r) => r.row === row)?.seats ?? 0
-        return n > 0 ? [{ s, n }] : []
-      })
-      const length = parts.reduce((sum, { n }) => sum + n * pitch, 0) + (parts.length - 1) * venue.aisleWidth
-      let cursor = sideMid * radius - length / 2
-      for (const { s, n } of parts) {
+  for (const { ring, sectors, bounds } of ringSides(venue)) {
+    sectors.forEach((s, k) => {
+      const center = (bounds[k][0] + bounds[k][1]) / 2
+      for (const { row, seats: n } of s.rows) {
+        const radius = rowRadius(ring, row)
+        const floorY = rowFloor(ring, row)
         for (let j = 0; j < n; j++) {
-          const a = (cursor + (j + 0.5) * pitch) / radius
-          const number = n - j
+          const a = center + ((n - 1) / 2 - j) * (pitch / radius)
           seats.push({
-            id: `${s.id}/${row}/${number}`,
+            id: `${s.id}/${row}/${j + 1}`,
             sectorId: s.id,
             label: s.label,
             row,
-            number,
+            number: j + 1,
             x: radius * Math.sin(a),
             floorY,
             z: -radius * Math.cos(a),
             estimated: s.estimated,
           })
         }
-        cursor += n * pitch + venue.aisleWidth
       }
-    }
+    })
   }
 
   for (const sector of venue.sectors) {

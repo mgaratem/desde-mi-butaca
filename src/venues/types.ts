@@ -49,6 +49,17 @@ export interface Ring {
   rowRise: number
 }
 
+export interface Exit {
+  id: string
+  /** Ángulo de la puerta, en la convención de este archivo. */
+  deg: number
+  /** Distancia al centro de la cara donde está la puerta. */
+  radius: number
+  floorY: number
+  width: number
+  height: number
+}
+
 export interface Venue {
   id: string
   name: string
@@ -63,6 +74,11 @@ export interface Venue {
     rowDepth: number
     centerAisle: number
   }
+  /** Radio interior del muro perimetral. */
+  wallRadius: number
+  /** Cabina de control sobre la salida de emergencia del fondo. */
+  controlBooth: { deg: number; width: number; frontRadius: number; height: number }
+  exits: Exit[]
   stage: {
     frontZ: number
     backZ: number
