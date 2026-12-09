@@ -70,7 +70,7 @@ export function SeatPicker({ selected, onSelect }: Props) {
         </select>
       </label>
       <label>
-        {selected?.standing ? 'Posición' : 'Asiento'}
+        {selected?.standing || selected?.bench ? 'Posición' : 'Asiento'}
         <select value={selected?.number ?? ''} disabled={!selected} onChange={(e) => pick(sectorId, selected!.row, Number(e.target.value))}>
           {numbers.map((n) => (
             <option key={n} value={n}>

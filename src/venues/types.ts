@@ -5,6 +5,13 @@
 export interface RingRow {
   row: number
   seats: number
+  /**
+   * Numeración de la ticketera, de izquierda a derecha según el público; `null` deja vacía la
+   * posición. Si falta, las butacas se numeran de 1 a `seats`.
+   */
+  numbers?: (number | null)[]
+  /** Centro angular de la fila (grados); por defecto, el centro del sector. */
+  centerDeg?: number
 }
 
 export interface RingSector {
@@ -76,6 +83,31 @@ export interface BoxSector {
   estimated: boolean
 }
 
+/**
+ * Recinto al aire libre: graderías dentro de un muro circular de centro propio, techo anular sobre
+ * columnas y caja escénica de muros de hormigón alrededor del escenario.
+ */
+export interface OpenAir {
+  /** Centro del muro (z) y radio de su cara interior; las filas se recortan a ese círculo. */
+  wallCenterZ: number
+  wallRadius: number
+  /** Altura del muro según el ángulo desde el fondo (0°), medida en el centro del muro. */
+  wallTop: [number, number][]
+  /** Ángulo desde el fondo donde el muro termina, junto a la caja escénica. */
+  wallEndDeg: number
+  roof: { inner: number; outer: number; bottom: number; top: number }
+  /** Columnas del techo: radio desde el centro del muro y ángulos desde el fondo. */
+  columns: { radius: number; degs: number[]; diameter: number }
+  stageHouse: {
+    /** Cara exterior de los muros, de un lado (x ≥ 0), desde el fondo hasta la boca; el otro es su espejo. */
+    outline: [number, number][]
+    thickness: number
+    height: number
+    /** Boca del escenario en z, con su ancho y la altura del dintel. */
+    opening: { z: number; width: number; height: number }
+  }
+}
+
 export type Sector = RingSector | PistaSector | FloorSector | BoxSector
 
 export interface Ring {
@@ -88,6 +120,8 @@ export interface Ring {
   rowRise: number
   /** Piso del pasillo frente a la primera fila; por defecto, un escalón bajo ella. */
   walkwayFloor?: number
+  /** Gradas de hormigón que sirven de asiento corrido, sin butacas. */
+  bench?: boolean
 }
 
 export interface Exit {
@@ -137,7 +171,12 @@ export interface Venue {
   /** Lados del muro perimetral; 0 = circular. */
   wallSides: number
   wallHeight: number
-  roof: { kind: 'dome'; top: number } | { kind: 'flat'; height: number }
+  roof: { kind: 'dome'; top: number } | { kind: 'flat'; height: number } | { kind: 'open' }
+  openAir?: OpenAir
+  /** Vista general fija, para recintos donde no sirve la proporcional al muro. */
+  overview?: { pos: [number, number, number]; look: [number, number, number] }
+  /** Ángulos de los pasillos por anillo, cuando los sectores de un anillo se superponen en ángulo. */
+  aisles?: Record<string, number[]>
   /** Altura sobre el escenario del punto al que mira la cámara desde una butaca; por defecto 2,5 m. */
   focusHeight?: number
   colors: { tier: string; wall: string; band: string; palco?: string }
@@ -173,6 +212,8 @@ export interface Seat {
   number: number
   /** Posición de pie (zona sin butacas). */
   standing: boolean
+  /** Sentado en la grada de hormigón, con los pies en la grada de abajo. */
+  bench?: boolean
   /** Rotación en Y hacia donde mira la persona. */
   yaw: number
   x: number

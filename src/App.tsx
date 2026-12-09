@@ -8,7 +8,11 @@ import { SeatPicker } from './ui/SeatPicker.tsx'
 import { VenueMenu } from './ui/VenueMenu.tsx'
 
 const seatName = (s: Seat) =>
-  s.standing ? `${s.label} · De pie, fila ${s.row} · Posición ${s.number}` : `${s.label} · Fila ${s.row} · Asiento ${s.number}`
+  s.standing
+    ? `${s.label} · De pie, fila ${s.row} · Posición ${s.number}`
+    : s.bench
+      ? `${s.label} · Grada ${s.row} · Posición ${s.number}`
+      : `${s.label} · Fila ${s.row} · Asiento ${s.number}`
 
 // Link directo: ?lugar=<id>&sector=<id>&fila=<n>&asiento=<n>
 function readUrl() {

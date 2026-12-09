@@ -92,7 +92,9 @@ function ringSides(venue: Venue): SideLayout[] {
   return [...groups.values()].map((sectors) => {
     sectors.sort((a, b) => a.fromDeg - b.fromDeg)
     const ring = venue.rings.find((r) => r.id === sectors[0].ring)!
-    const need = sectors.map((s) => Math.max(...s.rows.map((r) => (r.seats * venue.seatPitch) / rowRadius(ring, r.row))))
+    const need = sectors.map((s) =>
+      Math.max(...s.rows.map((r) => ((r.numbers?.length ?? r.seats) * venue.seatPitch) / rowRadius(ring, r.row))),
+    )
     if (venue.ringLayout === 'mapped') {
       // Cada sector centrado en su ángulo del mapa; el pasillo queda al medio del espacio entre sectores
       const bounds = sectors.map((s, k): [number, number] => {
@@ -121,6 +123,7 @@ function ringSides(venue: Venue): SideLayout[] {
 
 /** Ángulos de los pasillos con escalera de cada anillo, para dibujar las escaleras. */
 export function ringAisles(venue: Venue) {
+  if (venue.aisles) return Object.entries(venue.aisles).map(([ring, aisles]) => ({ ring, aisles }))
   return ringSides(venue).map(({ ring, aisles }) => ({ ring: ring.id, aisles }))
 }
 
@@ -134,14 +137,21 @@ export function layoutSeats(venue: Venue): Seat[] {
   for (const { ring, sectors, bounds } of ringSides(venue)) {
     sectors.forEach((s, k) => {
       const center = (bounds[k][0] + bounds[k][1]) / 2
-      for (const { row, seats: n } of s.rows) {
+      for (const { row, seats: count, numbers, centerDeg } of s.rows) {
         const radius = rowRadius(ring, row)
         const floorY = rowFloor(ring, row)
+        const mid = centerDeg === undefined ? center : rad(centerDeg)
+        const n = numbers?.length ?? count
         let number = 0
         for (let j = 0; j < n; j++) {
-          const a = center + ((n - 1) / 2 - j) * (pitch / radius)
-          if (inVomitory(venue, ring, row, a, radius)) continue
-          number++
+          const a = mid + ((n - 1) / 2 - j) * (pitch / radius)
+          if (numbers) {
+            if (numbers[j] === null) continue
+            number = numbers[j]!
+          } else {
+            if (inVomitory(venue, ring, row, a, radius)) continue
+            number++
+          }
           seats.push({
             id: `${s.id}/${row}/${number}`,
             sectorId: s.id,
@@ -150,6 +160,7 @@ export function layoutSeats(venue: Venue): Seat[] {
             row,
             number,
             standing: false,
+            ...(ring.bench && { bench: true }),
             yaw: Math.atan2(Math.sin(a), -Math.cos(a)),
             x: radius * Math.sin(a),
             floorY,

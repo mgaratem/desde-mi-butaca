@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { PerspectiveCamera, Vector3 } from 'three'
-import type { Seat, Venue } from '../venues/types.ts'
+import type { OpenAir, Seat, Venue } from '../venues/types.ts'
 import { Building } from './Building.tsx'
 import { Seats } from './Seats.tsx'
 import { Stage } from './Stage.tsx'
@@ -11,10 +11,12 @@ import { useVenue } from './VenueContext.ts'
 
 // Altura de los ojos sobre el piso: persona sentada o de pie
 const EYE_SEATED = 1.15
+// Sentado en la grada: la grada es el asiento
+const EYE_BENCH = 0.8
 const EYE_STANDING = 1.6
 
 function eyeOf(seat: Seat) {
-  return new Vector3(seat.x, seat.floorY + (seat.standing ? EYE_STANDING : EYE_SEATED), seat.z)
+  return new Vector3(seat.x, seat.floorY + (seat.standing ? EYE_STANDING : seat.bench ? EYE_BENCH : EYE_SEATED), seat.z)
 }
 
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>
@@ -31,8 +33,14 @@ interface Pose {
  */
 function overviewOf(venue: Venue, aspect: number): Pose {
   const narrow = Math.min(1, Math.max(0, (1.1 - aspect) / 0.65))
+  const fov = 45 + 20 * narrow
+  if (venue.overview) {
+    const look = new Vector3(...venue.overview.look)
+    const pos = new Vector3(...venue.overview.pos).sub(look).multiplyScalar(1 + 0.3 * narrow).add(look)
+    return { pos, look, fov }
+  }
   const k = (venue.wallRadius / 24.6) * (1 + 0.3 * narrow)
-  return { pos: new Vector3(0, 34 * k, 40 * k), look: new Vector3(0, 1.5, -3), fov: 45 + 20 * narrow }
+  return { pos: new Vector3(0, 34 * k, 40 * k), look: new Vector3(0, 1.5, -3), fov }
 }
 
 // De pie en la cancha se mira el escenario a la altura de siempre; `focusHeight` aplica a las butacas
@@ -61,6 +69,36 @@ function applyMode(c: OrbitControlsImpl, mode: 'overview' | 'seat' | 'moving', a
   c.maxPolarAngle = mode === 'overview' ? Math.PI * 0.47 : mode === 'seat' ? Math.PI * 0.75 : Math.PI
   c.minAzimuthAngle = mode === 'seat' ? azimuth - 1.9 : -Infinity
   c.maxAzimuthAngle = mode === 'seat' ? azimuth + 1.9 : Infinity
+}
+
+/** Indica si el punto (x, z) queda dentro del polígono. */
+function insidePolygon(x: number, z: number, poly: [number, number][]) {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i]
+    const [xj, zj] = poly[j]
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/**
+ * En la vista general, la cámara no entra en la caja escénica: sobre su planta (con los muros y 1 m de
+ * margen) se mantiene por encima del techo. Adentro de la caja o de sus muros, la pantalla quedaría
+ * cubierta por el hormigón o por el interior oscuro.
+ */
+function keepAboveStageHouse(pos: Vector3, o: OpenAir) {
+  const h = o.stageHouse
+  const m = h.thickness + 1
+  // Cada punto se aleja `m` del centro de la planta; el de la boca solo hacia el lado, para no tocar el escenario
+  const cz = h.outline.reduce((s, [, z]) => s + z, 0) / h.outline.length
+  const side = h.outline.map(([x, z], i): [number, number] => {
+    if (i === h.outline.length - 1) return [x + m, z]
+    const d = Math.hypot(x, z - cz)
+    return [x + (m * x) / d, z + (m * (z - cz)) / d]
+  })
+  const outline = [...side, ...[...side].reverse().map(([x, z]): [number, number] => [-x, z])]
+  if (pos.y < h.height + 1 && insidePolygon(pos.x, pos.z, outline)) pos.y = h.height + 1
 }
 
 /** Cámara con transición suave entre la vista general y los ojos del espectador. */
@@ -99,7 +137,9 @@ function CameraRig({ mode, seat, reset }: { mode: 'overview' | 'seat'; seat: Sea
   useFrame(({ camera }, dt) => {
     const a = anim.current
     const c = controls.current
-    if (!a || !c) return
+    if (!c) return
+    if (!a && current.current === 'overview' && venue.openAir) keepAboveStageHouse(camera.position, venue.openAir)
+    if (!a) return
     a.t = Math.min(1, a.t + dt / DURATION)
     const k = ease(a.t)
     const cam = camera as PerspectiveCamera
@@ -137,12 +177,27 @@ interface Props {
 export function VenueScene({ selected, hovered, view, onHover, onSelect, reset }: Props) {
   const { venue } = useVenue()
   return (
-    <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: 250 }}>
+    <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: venue.openAir ? 450 : 250 }}>
       <color attach="background" args={['#07040d']} />
       <fogExp2 attach="fog" args={['#0b0614', (0.012 * 24.6) / venue.wallRadius]} />
       <ambientLight intensity={0.35} color="#8a7bb0" />
       <hemisphereLight args={['#6d5bd0', '#120a1c', 0.5]} />
       <pointLight position={[0, 15, 6]} intensity={120} color="#c9b8ff" distance={40} />
+      {venue.openAir && (
+        <>
+          {/* Noche al aire libre: luz de luna y focos bajo el techo anular */}
+          <directionalLight position={[-40, 80, 60]} intensity={0.6} color="#9fb0ff" />
+          {[-60, -30, 0, 30, 60].map((d) => (
+            <pointLight
+              key={d}
+              position={[38 * Math.sin((d * Math.PI) / 180), 25, venue.openAir!.wallCenterZ + 38 * Math.cos((d * Math.PI) / 180)]}
+              intensity={900}
+              distance={70}
+              color="#ffe2b8"
+            />
+          ))}
+        </>
+      )}
 
       <Building />
       <Stage />

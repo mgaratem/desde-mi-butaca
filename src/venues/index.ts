@@ -1,12 +1,13 @@
 import { caupolican } from './caupolican.ts'
 import { cupula } from './cupula.ts'
 import { layoutSeats } from './layout.ts'
+import { quintaVergara } from './quintaVergara.ts'
 import type { Seat, Venue } from './types.ts'
 
 export interface VenueEntry {
   id: string
   name: string
-  kind: 'Teatro' | 'Estadio' | 'Arena'
+  kind: 'Teatro' | 'Anfiteatro' | 'Estadio' | 'Arena'
   location: string
   /** Butacas del recinto, sin contar las posiciones de pie. */
   seatCount: number
@@ -28,6 +29,11 @@ export const venues: VenueEntry[] = [
     kind: 'Teatro',
     location: 'San Diego 850, Santiago Centro',
     note: 'Entradas por sector, sin numerar: filas y butacas estimadas.',
+  }),
+  entry(quintaVergara, {
+    kind: 'Anfiteatro',
+    location: 'Viña del Mar',
+    note: 'Palcos y platea numerados como en el selector de venta; la galería son gradas de hormigón sin numerar: posiciones estimadas.',
   }),
 ]
 

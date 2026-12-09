@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { MeshReflectorMaterial } from '@react-three/drei'
-import { BackSide, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import { BackSide, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from 'three'
 import { BOX_STEP_RUN, pistaOutline, ringAisles, ringLastRow, rowFloor, rowRadius, vomitoryRows } from '../venues/layout.ts'
-import type { BoxSector, Exit, Ring, Seat, Venue } from '../venues/types.ts'
+import type { BoxSector, Exit, OpenAir, Ring, Seat, Venue } from '../venues/types.ts'
 import { prism, ringBlock } from './geometry.ts'
 import { exitSignTexture } from './textures.ts'
 import { useVenue } from './VenueContext.ts'
@@ -28,6 +28,27 @@ function ringArcs(seats: Seat[], venue: Venue, ring: Ring) {
     // gradas en el mismo lugar
     return angles.length ? [{ fromDeg: Math.max(-180, Math.min(...angles) - 1.5), toDeg: Math.min(180, Math.max(...angles) + 1.5) }] : []
   })
+}
+
+/**
+ * Mitad del ángulo (grados) alrededor del eje del público que queda dentro del muro del recinto al
+ * aire libre a radio `r`; 180 si no hay muro que recorte.
+ */
+function wallLimit(venue: Venue, r: number) {
+  const o = venue.openAir
+  if (!o) return 180
+  const c = (r * r + o.wallCenterZ ** 2 - o.wallRadius ** 2) / (2 * r * o.wallCenterZ)
+  return c >= 1 ? 0 : c <= -1 ? 180 : (Math.acos(c) * 180) / Math.PI
+}
+
+/** Parte de un arco de `ringArcs` que queda dentro del muro a radio `r`. */
+function clipArc(venue: Venue, arc: { fromDeg: number; toDeg: number }, r: number) {
+  const lim = wallLimit(venue, r)
+  if (lim >= 180) return arc
+  const mid = arc.toDeg > 0 ? 180 : -180
+  const fromDeg = Math.max(arc.fromDeg, mid - lim)
+  const toDeg = Math.min(arc.toDeg, mid + lim)
+  return toDeg > fromDeg ? { fromDeg, toDeg } : null
 }
 
 function domeRibs(r: number, c: number, phi: number) {
@@ -64,6 +85,7 @@ function aisleSteps(venue: Venue, ring: Ring, centerDeg: number, offset = 0) {
   for (let row = ring.firstRow; row <= last; row++) {
     const r = rowRadius(ring, row)
     const aisleDeg = centerDeg + (offset / r) * (180 / Math.PI)
+    if (Math.abs(180 - Math.abs(aisleDeg)) > wallLimit(venue, r + ring.rowDepth / 2)) continue
     const half = (venue.aisleWidth / 2 / r) * (180 / Math.PI)
     const y = rowFloor(ring, row)
     steps.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, aisleDeg - half, aisleDeg + half, y + 0.01, y))
@@ -158,6 +180,63 @@ function straightWall(from: [number, number], to: [number, number], height: numb
     .translate((x0 + x1) / 2 + (nx * thickness) / 2, 0, (z0 + z1) / 2 + (nz * thickness) / 2)
 }
 
+/** Altura del muro del recinto al aire libre a un ángulo desde el fondo, interpolada entre los puntos dados. */
+function wallTopAt(o: OpenAir, deg: number) {
+  const t = o.wallTop
+  const d = Math.abs(deg)
+  for (let k = 1; k < t.length; k++) {
+    if (d <= t[k][0]) return t[k - 1][1] + ((d - t[k - 1][0]) * (t[k][1] - t[k - 1][1])) / (t[k][0] - t[k - 1][0])
+  }
+  return t[t.length - 1][1]
+}
+
+/**
+ * Recinto al aire libre: muro del fondo de altura variable, techo anular sobre columnas y caja
+ * escénica (muros, dintel sobre la boca y losa superior). Ángulos del muro y del techo medidos desde
+ * el fondo, alrededor del centro del muro.
+ */
+function openAirParts(o: OpenAir) {
+  const concrete: BufferGeometry[] = []
+  const roof: BufferGeometry[] = []
+  const steel: BufferGeometry[] = []
+  const dark: BufferGeometry[] = []
+  const at = (deg: number, r: number): [number, number] => [r * Math.sin(toRad(deg)), o.wallCenterZ + r * Math.cos(toRad(deg))]
+  // Muro en tramos de 2°, con la cara interior en el radio del muro
+  const STEP = 2
+  for (let d = -o.wallEndDeg; d < o.wallEndDeg; d += STEP) {
+    const h = wallTopAt(o, d + STEP / 2)
+    const [x0, z0] = at(d, o.wallRadius)
+    const [x1, z1] = at(d + STEP, o.wallRadius)
+    const len = Math.hypot(x1 - x0, z1 - z0)
+    const [cx, cz] = at(d + STEP / 2, o.wallRadius + 0.3)
+    concrete.push(new BoxGeometry(len, h, 0.6).translate(0, h / 2, 0).rotateY(toRad(d + STEP / 2)).translate(cx, 0, cz))
+  }
+  // Techo anular: ringBlock usa el centro del origen; se desplaza al centro del muro
+  roof.push(ringBlock(o.roof.inner, o.roof.outer, -180, 180, o.roof.top, o.roof.bottom).translate(0, 0, o.wallCenterZ))
+  for (const d of o.columns.degs) {
+    const [x, z] = at(d, o.columns.radius)
+    // La columna entra 0,2 m en el techo para no compartir cara con él
+    const top = o.roof.bottom + 0.2
+    steel.push(new CylinderGeometry(o.columns.diameter / 2, o.columns.diameter / 2, top, 16).translate(x, top / 2, z))
+  }
+  // Caja escénica: muros de un lado y su espejo, con el grosor hacia afuera
+  const h = o.stageHouse
+  const sides = [h.outline, h.outline.map(([x, z]): [number, number] => [-x, z])]
+  for (const line of sides) {
+    for (let k = 1; k < line.length; k++) concrete.push(straightWall(line[k - 1], line[k], h.height, h.thickness))
+  }
+  const { z, width, height } = h.opening
+  concrete.push(new BoxGeometry(width, h.height - height, h.thickness).translate(0, (height + h.height) / 2, z - h.thickness / 2))
+  const full: [number, number][] = [...h.outline, ...[...h.outline].reverse().map(([x, zz]): [number, number] => [-x, zz])]
+  concrete.push(prism(full, 0.6).translate(0, h.height - 0.6, 0))
+  // Interior oscuro de la caja, visible por la boca: 0,1 m adentro de los muros y detrás del dintel,
+  // para no compartir caras con ellos
+  const back = z - h.thickness - 0.1
+  const inner = full.map(([x, zz]): [number, number] => [x - 0.1 * Math.sign(x), Math.min(Math.max(zz, full[0][1] + 0.1), back)])
+  dark.push(prism(inner, h.height - 0.7))
+  return { concrete, roof, steel, dark }
+}
+
 function ExitDoor({ exit, sign }: { exit: Exit; sign: ReturnType<typeof exitSignTexture> }) {
   const [x, z] = polar(exit.deg, exit.radius - 0.03)
   const yaw = Math.atan2(-x, -z)
@@ -208,28 +287,35 @@ export function Building() {
       for (const arc of ringArcs(seats, venue, ring)) {
         for (let row = ring.firstRow; row <= last; row++) {
           const r = rowRadius(ring, row)
-          for (const [a0, a1] of arcWithoutWells(venue, ring, row, r, arc.fromDeg, arc.toDeg)) {
+          const rowArc = clipArc(venue, arc, r + ring.rowDepth / 2)
+          if (!rowArc) continue
+          for (const [a0, a1] of arcWithoutWells(venue, ring, row, r, rowArc.fromDeg, rowArc.toDeg)) {
             tiers.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, a0, a1, rowFloor(ring, row)))
           }
         }
         const front = frontOf(ring)
+        const frontArc = clipArc(venue, arc, front)
+        if (!frontArc) continue
         if (i === 0) {
           // Baranda frontal con franja de luz
           const top = ring.firstRowFloor + 0.55
-          walls.push(ringBlock(front - 0.18, front, arc.fromDeg, arc.toDeg, top))
-          strips.push(ringBlock(front - 0.2, front - 0.18, arc.fromDeg, arc.toDeg, top - 0.08, top - 0.32))
+          walls.push(ringBlock(front - 0.18, front, frontArc.fromDeg, frontArc.toDeg, top))
+          strips.push(ringBlock(front - 0.2, front - 0.18, frontArc.fromDeg, frontArc.toDeg, top - 0.08, top - 0.32))
         } else {
           // Pasillo de acceso desde el anillo anterior y borde iluminado
           // Empieza detrás del muro de la última fila del anillo anterior
-          tiers.push(ringBlock(backOf(venue, rings[i - 1]) + 0.2, front, arc.fromDeg, arc.toDeg, walkwayOf(ring)))
-          strips.push(ringBlock(front - 0.02, front, arc.fromDeg, arc.toDeg, ring.firstRowFloor - 0.05, ring.firstRowFloor - 0.1))
+          tiers.push(ringBlock(backOf(venue, rings[i - 1]) + 0.2, front, frontArc.fromDeg, frontArc.toDeg, walkwayOf(ring)))
+          strips.push(ringBlock(front - 0.02, front, frontArc.fromDeg, frontArc.toDeg, ring.firstRowFloor - 0.05, ring.firstRowFloor - 0.1))
         }
         const back = backOf(venue, ring)
-        if (next) {
+        const backArc = clipArc(venue, arc, back + 0.2)
+        if (next && backArc) {
           // Muro claro con pasamanos de madera detrás de la última fila
           const top = walkwayOf(next) + 0.95
-          walls.push(ringBlock(back, back + 0.2, arc.fromDeg, arc.toDeg, top))
-          wood.push(ringBlock(back - 0.03, back + 0.23, arc.fromDeg, arc.toDeg, top + 0.07, top))
+          walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, top))
+          wood.push(ringBlock(back - 0.03, back + 0.23, backArc.fromDeg, backArc.toDeg, top + 0.07, top))
+        } else if (venue.openAir) {
+          // La última fila llega al muro del fondo
         } else {
           // Pasillo superior hasta el muro perimetral
           tiers.push(ringBlock(back, cornerR, arc.fromDeg, arc.toDeg, rowFloor(ring, last) + ring.rowRise))
@@ -301,7 +387,10 @@ export function Building() {
     }
     if (venue.controlBooth) wood.push(...centralStair(rings[0], venue.controlBooth.frontRadius, walkwayOf(rings[1] ?? rings[0])))
 
-    let roof: { kind: 'dome'; ribs: BufferGeometry; r: number; c: number; phi: number } | { kind: 'flat'; grid: BufferGeometry; y: number }
+    let roof:
+      | { kind: 'dome'; ribs: BufferGeometry; r: number; c: number; phi: number }
+      | { kind: 'flat'; grid: BufferGeometry; y: number }
+      | { kind: 'open' }
     if (venue.roof.kind === 'dome') {
       const top = venue.roof.top
       // Esfera que pasa por el borde superior del muro y por la cima de la cúpula
@@ -309,10 +398,13 @@ export function Building() {
       const r = top - c
       const phi = Math.acos((WALL_H - c) / r)
       roof = { kind: 'dome', ribs: domeRibs(r, c, phi), r, c, phi }
-    } else {
+    } else if (venue.roof.kind === 'flat') {
       roof = { kind: 'flat', grid: roofGrid(cornerR, venue.roof.height - 0.05, 3), y: venue.roof.height }
+    } else {
+      roof = { kind: 'open' }
     }
-    return { tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof }
+    const open = venue.openAir ? openAirParts(venue.openAir) : null
+    return { tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof, open }
   }, [venue, seats, WALL_R, WALL_H, cornerR])
 
   // Libera las geometrías anteriores al recalcularlas o al desmontar la escena
@@ -323,7 +415,8 @@ export function Building() {
       }
       parts.pista.dispose()
       if (parts.roof.kind === 'dome') parts.roof.ribs.dispose()
-      else parts.roof.grid.dispose()
+      else if (parts.roof.kind === 'flat') parts.roof.grid.dispose()
+      if (parts.open) for (const list of Object.values(parts.open)) for (const g of list) g.dispose()
     },
     [parts],
   )
@@ -390,6 +483,8 @@ export function Building() {
       ))}
 
       {/* Muro perimetral, franja superior y baranda del balcón técnico */}
+      {!venue.openAir && (
+        <>
       <mesh position-y={WALL_H / 2}>
         <cylinderGeometry args={[cornerR, cornerR, WALL_H, sides, 1, true, thetaStart]} />
         <meshStandardMaterial color={venue.colors.wall} roughness={0.95} side={BackSide} />
@@ -408,6 +503,32 @@ export function Building() {
           <meshBasicMaterial color={glow('#7fb8ff', 4)} toneMapped={false} />
         </mesh>
       ))}
+        </>
+      )}
+      {parts.open && (
+        <>
+          {parts.open.concrete.map((g, i) => (
+            <mesh key={i} geometry={g}>
+              <meshStandardMaterial color={venue.colors.wall} roughness={0.95} />
+            </mesh>
+          ))}
+          {parts.open.roof.map((g, i) => (
+            <mesh key={i} geometry={g}>
+              <meshStandardMaterial color="#d9d6dc" roughness={0.8} />
+            </mesh>
+          ))}
+          {parts.open.steel.map((g, i) => (
+            <mesh key={i} geometry={g}>
+              <meshStandardMaterial color="#b9b6bf" roughness={0.4} metalness={0.5} />
+            </mesh>
+          ))}
+          {parts.open.dark.map((g, i) => (
+            <mesh key={i} geometry={g}>
+              <meshStandardMaterial color="#0c0a10" roughness={1} side={BackSide} />
+            </mesh>
+          ))}
+        </>
+      )}
 
       {/* Cabina de control sobre la salida de emergencia del fondo */}
       {booth && (
@@ -460,7 +581,7 @@ export function Building() {
             <lineBasicMaterial color="#3b2d58" transparent opacity={0.6} />
           </lineSegments>
         </>
-      ) : (
+      ) : roof.kind === 'flat' ? (
         <>
           {/* Techo plano oscuro con reticulado de vigas; el muro sube hasta el techo */}
           <mesh position-y={roof.y} rotation-x={Math.PI / 2}>
@@ -475,7 +596,7 @@ export function Building() {
             <lineBasicMaterial color="#3b2d58" transparent opacity={0.25} />
           </lineSegments>
         </>
-      )}
+      ) : null}
     </group>
   )
 }

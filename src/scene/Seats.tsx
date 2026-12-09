@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
-import { CylinderGeometry, Color, InstancedMesh, Object3D } from 'three'
+import { BoxGeometry, CylinderGeometry, Color, InstancedMesh, Object3D } from 'three'
 import type { Seat } from '../venues/types.ts'
 import { chairGeometry } from './geometry.ts'
 import { useVenue } from './VenueContext.ts'
@@ -8,6 +8,8 @@ import { useVenue } from './VenueContext.ts'
 const chair = chairGeometry()
 // Marca en el piso para las posiciones de pie
 const spot = new CylinderGeometry(0.28, 0.28, 0.04, 20).translate(0, 0.03, 0)
+// Marca sobre la grada de hormigón para cada posición estimada
+const mark = new BoxGeometry(0.4, 0.03, 0.3).translate(0, 0.015, 0.1)
 const SELECTED = new Color('#ffffff').multiplyScalar(3)
 const HOVER = new Color('#ffe27a').multiplyScalar(2)
 
@@ -63,15 +65,17 @@ function Group({ list, geometry, selectedId, hoveredId, interactive, onHover, on
   )
 }
 
-/** Butacas y posiciones de pie del lugar, cada grupo en una malla instanciada. */
+/** Butacas, posiciones de pie y posiciones en gradas del lugar, cada grupo en una malla instanciada. */
 export function Seats(props: Props) {
   const { seats } = useVenue()
-  const chairs = useMemo(() => seats.filter((s) => !s.standing), [seats])
+  const chairs = useMemo(() => seats.filter((s) => !s.standing && !s.bench), [seats])
   const standing = useMemo(() => seats.filter((s) => s.standing), [seats])
+  const benches = useMemo(() => seats.filter((s) => s.bench), [seats])
   return (
     <>
       {chairs.length > 0 && <Group {...props} list={chairs} geometry={chair} />}
       {standing.length > 0 && <Group {...props} list={standing} geometry={spot} />}
+      {benches.length > 0 && <Group {...props} list={benches} geometry={mark} />}
     </>
   )
 }
