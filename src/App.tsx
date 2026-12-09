@@ -100,7 +100,7 @@ function App() {
   if (!venueId) return <VenueMenu onPick={setVenueId} />
   const base = venues.find((v) => v.id === venueId)!
   const entry = withLayout(base, layoutId)
-  const roofed = !entry.venue.openAir
+  const roofed = entry.venue.roof.kind !== 'open'
   const floorIds = new Set(entry.venue.sectors.filter((s) => s.kind === 'floor').map((s) => s.id))
   const walking = view === 'seat' && !!selected && floorIds.has(selected.sectorId)
 

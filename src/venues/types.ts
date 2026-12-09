@@ -208,6 +208,11 @@ export interface Venue {
   wallSides: number
   wallHeight: number
   roof: { kind: 'dome'; top: number } | { kind: 'flat'; height: number } | { kind: 'open' }
+  /**
+   * Techo recto sobre parte de la tribuna de la derecha del público (x > 0): losa de `x0` a `x1`
+   * entre z = ±`zHalf`, con columnas en su borde exterior.
+   */
+  canopy?: { x0: number; x1: number; zHalf: number; bottom: number; top: number }
   openAir?: OpenAir
   /** Vista general fija, para recintos donde no sirve la proporcional al muro. */
   overview?: { pos: [number, number, number]; look: [number, number, number] }
@@ -235,6 +240,14 @@ export interface Venue {
     frontWidth: number
     backWidth: number
     height: number
+    /** Pasarela centrada que avanza desde el frente del escenario, a la misma altura. */
+    runway?: { width: number; length: number }
+    /**
+     * Estructura de escenario de estadio: techo de `roofWidth` a la altura `roofHeight` sobre el
+     * escenario, telón de fondo con pantalla y un ala de `wingWidth` a cada lado con una pantalla
+     * vertical de `screen` (ancho, alto).
+     */
+    structure?: { roofWidth: number; roofHeight: number; wingWidth: number; screen: [number, number] }
   }
   sectors: Sector[]
 }

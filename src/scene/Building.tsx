@@ -464,6 +464,8 @@ export function Building({ day = false }: { day?: boolean }) {
     return { key: a, x: p.x, z: p.z }
   })
   const { roof } = parts
+  const canopy = venue.canopy
+  const canopyColumns = canopy ? Array.from({ length: 11 }, (_, i) => -canopy.zHalf + 1 + (i * (2 * canopy.zHalf - 2)) / 10) : []
 
   return (
     <group>
@@ -525,6 +527,8 @@ export function Building({ day = false }: { day?: boolean }) {
       <mesh position-y={WALL_H / 2} geometry={parts.shell.wall}>
         <meshStandardMaterial color={venue.colors.wall} roughness={0.95} side={BackSide} />
       </mesh>
+      {venue.roof.kind !== 'open' && (
+        <>
       <mesh position-y={WALL_H - 1.5} geometry={parts.shell.band}>
         <meshStandardMaterial color={venue.colors.band} roughness={0.9} side={BackSide} />
       </mesh>
@@ -537,6 +541,23 @@ export function Building({ day = false }: { day?: boolean }) {
           <meshBasicMaterial color={glow('#7fb8ff', 4)} toneMapped={false} />
         </mesh>
       ))}
+        </>
+      )}
+        </>
+      )}
+      {canopy && (
+        <>
+          {/* Marquesina: losa recta sobre la tribuna, con columnas en el borde exterior */}
+          <mesh position={[(canopy.x0 + canopy.x1) / 2, (canopy.bottom + canopy.top) / 2, 0]}>
+            <boxGeometry args={[canopy.x1 - canopy.x0, canopy.top - canopy.bottom, 2 * canopy.zHalf]} />
+            <meshStandardMaterial color={venue.colors.wall} roughness={0.9} />
+          </mesh>
+          {canopyColumns.map((z) => (
+            <mesh key={z} position={[canopy.x1 - 0.6, canopy.bottom / 2, z]}>
+              <boxGeometry args={[0.8, canopy.bottom, 0.8]} />
+              <meshStandardMaterial color={venue.colors.wall} roughness={0.9} />
+            </mesh>
+          ))}
         </>
       )}
       {parts.open && (

@@ -249,9 +249,9 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
 
 export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, day, onReady }: Props) {
   const { venue } = useVenue()
-  const outdoor = !!venue.openAir
+  const outdoor = venue.roof.kind === 'open'
   return (
-    <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: venue.openAir ? 450 : 250 }}>
+    <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: outdoor ? 450 : 250 }}>
       <color attach="background" args={[day ? (outdoor ? '#8fc3ef' : '#2a2730') : '#07040d']} />
       <fogExp2
         attach="fog"

@@ -1,5 +1,6 @@
 import { caupolican } from './caupolican.ts'
 import { cupula } from './cupula.ts'
+import { estadioNacional } from './estadioNacional.ts'
 import { layoutSeats } from './layout.ts'
 import { quintaVergara } from './quintaVergara.ts'
 import { santanderArena, santanderArenaCentro, santanderArenaPie } from './santanderArena.ts'
@@ -72,11 +73,15 @@ export const venues: VenueEntry[] = [
       { id: 'centro', label: 'Escenario al centro', venue: santanderArenaCentro },
     ],
   ),
+  entry(estadioNacional, {
+    kind: 'Estadio',
+    location: 'Av. Grecia 2001, Ñuñoa',
+    note: 'Cancha y Pacífico numerados; Andes, Galería y Pacífico Lateral sin numerar: posiciones estimadas.',
+  }),
 ]
 
 /** Lugares pendientes de modelar: aparecen en el menú como próximamente, sin vista 3D. */
 export const upcoming: Pick<VenueEntry, 'name' | 'kind'>[] = [
-  { name: 'Estadio Nacional', kind: 'Estadio' },
   { name: 'Estadio La Florida', kind: 'Estadio' },
   { name: 'Teatro Coliseo', kind: 'Teatro' },
   { name: 'Teatro Teletón', kind: 'Teatro' },

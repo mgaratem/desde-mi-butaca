@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Group, MeshStandardMaterial, MeshBasicMaterial, SpotLight } from 'three'
 import { prism, trussGeometry } from './geometry.ts'
 import { screenTexture, skirtTexture } from './textures.ts'
+import type { Venue } from '../venues/types.ts'
 import { useVenue } from './VenueContext.ts'
 
 const BEAM_COLORS = ['#8f5bff', '#35c8ff', '#ff4fb0']
@@ -76,6 +77,57 @@ function Spot({ position, target, angle, intensity, color }: { position: [number
   )
 }
 
+/** Estructura de escenario de estadio: techo sobre pilares, telón con pantalla y alas con pantallas verticales. */
+function StadiumRig({ s, structure }: { s: Venue['stage']; structure: NonNullable<Venue['stage']['structure']> }) {
+  const { roofWidth: w, roofHeight: h, wingWidth, screen } = structure
+  const front = s.frontZ - 1
+  const depth = front - s.backZ
+  const midZ = (front + s.backZ) / 2
+  const back = h - s.height
+  const wingH = h * 0.85
+  const wingX = w / 2 + wingWidth / 2
+  const heads = Array.from({ length: 9 }, (_, i) => -w / 2 + 2 + (i * (w - 4)) / 8)
+  return (
+    <group>
+      <mesh position={[0, h - 0.75, midZ]}>
+        <boxGeometry args={[w + 2, 1.5, depth]} />
+        <meshStandardMaterial color="#1b1b22" metalness={0.5} roughness={0.5} />
+      </mesh>
+      {[-1, 1].flatMap((side) =>
+        [front - 0.6, s.backZ + 0.6].map((z) => (
+          <mesh key={`${side}${z}`} position={[side * (w / 2), h / 2, z]}>
+            <boxGeometry args={[1.2, h, 1.2]} />
+            <meshStandardMaterial color="#26262e" metalness={0.6} roughness={0.4} />
+          </mesh>
+        )),
+      )}
+      <mesh position={[0, s.height + back / 2, s.backZ + 0.5]}>
+        <boxGeometry args={[w, back, 0.5]} />
+        <meshStandardMaterial color="#0b0b10" roughness={0.9} />
+      </mesh>
+      <Screen width={w * 0.6} height={back * 0.5} position={[0, s.height + back * 0.45, s.backZ + 0.8]} seed={3} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          {/* Ala lateral: andamio cerrado en todo el fondo del escenario */}
+          <mesh position={[side * wingX, wingH / 2, midZ]}>
+            <boxGeometry args={[wingWidth, wingH, depth]} />
+            <meshStandardMaterial color="#121218" roughness={0.8} />
+          </mesh>
+          <Screen width={screen[0]} height={screen[1]} position={[side * wingX, wingH - screen[1] / 2 - 1, front + 0.1]} seed={20 + side} />
+          {/* Parlantes colgados del techo, junto a los pilares delanteros */}
+          <mesh position={[side * (w / 2 - 2), h - 7, front + 0.5]}>
+            <boxGeometry args={[1.4, 9, 1.4]} />
+            <meshStandardMaterial color="#0d0d12" roughness={0.6} />
+          </mesh>
+        </group>
+      ))}
+      {heads.map((x, i) => (
+        <MovingHead key={x} position={[x, h - 2, front + 0.3]} color={BEAM_COLORS[i % 3]} phase={i * 0.9} down />
+      ))}
+    </group>
+  )
+}
+
 export function Stage() {
   const s = useVenue().venue.stage
   const zb = s.backZ + 0.9
@@ -83,6 +135,7 @@ export function Stage() {
     const hf = s.frontWidth / 2, hb = s.backWidth / 2
     return prism([[-hf, s.frontZ], [hf, s.frontZ], [hb, s.backZ], [-hb, s.backZ]], s.height)
   }, [s])
+  const runway = s.runway
   const skirt = useMemo(() => {
     const t = skirtTexture()
     t.repeat.set(0.12, 0.8)
@@ -102,8 +155,14 @@ export function Stage() {
         <meshStandardMaterial attach="material-0" color="#16111f" metalness={0.3} roughness={0.35} />
         <meshBasicMaterial attach="material-1" map={skirt} color={new Color(1.3, 1.3, 1.3)} toneMapped={false} />
       </mesh>
+      {runway && (
+        <mesh position={[0, s.height / 2, s.frontZ + runway.length / 2]}>
+          <boxGeometry args={[runway.width, s.height, runway.length]} />
+          <meshStandardMaterial color="#16111f" metalness={0.3} roughness={0.35} />
+        </mesh>
+      )}
       {/* Escalera central de acceso al escenario */}
-      {[0, 1, 2, 3].map((i) => {
+      {!runway && [0, 1, 2, 3].map((i) => {
         const h = (s.height * (4 - i)) / 4
         return (
           <mesh key={i} position={[0, h / 2, s.frontZ + 0.3 * (i + 0.5)]}>
@@ -113,6 +172,9 @@ export function Stage() {
         )
       })}
 
+      {s.structure && <StadiumRig s={s} structure={s.structure} />}
+      {!s.structure && (
+        <>
       {/* Estructura de fondo: torres, viga superior y pantallas */}
       <Truss length={9.5} position={[-7.4 * k, s.height, zb]} />
       <Truss length={9.5} position={[7.4 * k, s.height, zb]} />
@@ -134,6 +196,8 @@ export function Stage() {
       {hanging.map((x, i) => (
         <MovingHead key={x} position={[x, 8.2, s.frontZ - 0.8]} color={BEAM_COLORS[i % 3]} phase={i * 0.9} down />
       ))}
+        </>
+      )}
       {floorHeads.map((x, i) => (
         <MovingHead key={x} position={[x, s.height + 0.2, s.frontZ - 0.6]} color={BEAM_COLORS[(i + 1) % 3]} phase={i * 1.3} down={false} />
       ))}
