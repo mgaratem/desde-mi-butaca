@@ -1,4 +1,4 @@
-import { venues } from '../venues/index.ts'
+import { upcoming, venues } from '../venues/index.ts'
 import { Footer } from './Footer.tsx'
 
 export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
@@ -17,6 +17,15 @@ export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
               <span className="where">{v.location}</span>
               <span className="count">{v.seatCount.toLocaleString('es-CL')} asientos</span>
             </button>
+          </li>
+        ))}
+        {upcoming.map((v) => (
+          <li key={v.name}>
+            <div className="venue-card soon" aria-disabled="true">
+              <span className="kind">{v.kind}</span>
+              <span className="name">{v.name}</span>
+              <span className="count">Próximamente</span>
+            </div>
           </li>
         ))}
       </ul>

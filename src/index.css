@@ -238,6 +238,16 @@ button.link {
   box-shadow: 0 0 24px rgba(176, 124, 255, 0.35);
 }
 
+.venue-card.soon {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.venue-card.soon:hover {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
 .venue-card .kind {
   font-size: 12px;
   letter-spacing: 0.08em;

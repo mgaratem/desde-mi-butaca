@@ -30,3 +30,13 @@ export const venues: VenueEntry[] = [
     note: 'Entradas por sector, sin numerar: filas y butacas estimadas.',
   }),
 ]
+
+/** Lugares pendientes de modelar: aparecen en el menú como próximamente, sin vista 3D. */
+export const upcoming: Pick<VenueEntry, 'name' | 'kind'>[] = [
+  { name: 'Estadio Nacional', kind: 'Estadio' },
+  { name: 'Estadio La Florida', kind: 'Estadio' },
+  { name: 'Santander Arena (ex Movistar Arena)', kind: 'Arena' },
+  { name: 'Teatro Coliseo', kind: 'Teatro' },
+  { name: 'Teatro Teletón', kind: 'Teatro' },
+  { name: 'Teatro Nescafé de las Artes', kind: 'Teatro' },
+]
