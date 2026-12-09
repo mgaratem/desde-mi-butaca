@@ -134,9 +134,32 @@ body,
   backdrop-filter: blur(10px);
 }
 
-.brand {
+/* Encabezado del recinto a la izquierda y botón de aporte flotando a la derecha */
+.topbar {
+  position: absolute;
   top: 16px;
+  right: 16px;
   left: 16px;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+.topbar .brand {
+  position: relative;
+}
+
+.topbar .donate {
+  padding: 8px 14px;
+  background: rgba(40, 12, 36, 0.78);
+  backdrop-filter: blur(10px);
 }
 
 .brand h1 {
@@ -531,19 +554,6 @@ button.link {
 }
 
 /* Botón de aporte y diálogo para elegir el medio */
-.brand-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-  margin-top: 4px;
-}
-
-.brand-actions .link {
-  margin-top: 0;
-}
-
 button.donate {
   display: inline-flex;
   align-items: center;
@@ -685,10 +695,18 @@ button.donate-close:hover {
     border-radius: 12px;
   }
 
-  .brand {
+  /* En el teléfono el botón de aporte queda bajo el encabezado, a la derecha */
+  .topbar {
     top: max(8px, env(safe-area-inset-top));
     right: 8px;
     left: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .topbar .donate {
+    align-self: flex-end;
   }
 
   .brand h1 {
@@ -730,7 +748,7 @@ button.donate-close:hover {
 
   /* Barra sobre el borde derecho, entre el encabezado y el panel del asiento */
   .navbar {
-    top: calc(50% - 60px);
+    top: calc(50% - 20px);
     right: 8px;
   }
 

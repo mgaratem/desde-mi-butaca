@@ -161,19 +161,19 @@ function App() {
           <div className="loading-bar" />
         </div>
 
-        <header className="panel brand">
-          <h1>Desde Mi Butaca</h1>
-          <p>
-            {entry.name} · {entry.location}
-          </p>
-          {entry.note && <p className="note">{entry.note}</p>}
-          <div className="brand-actions">
+        <div className="topbar">
+          <header className="panel brand">
+            <h1>Desde Mi Butaca</h1>
+            <p>
+              {entry.name} · {entry.location}
+            </p>
+            {entry.note && <p className="note">{entry.note}</p>}
             <button className="link" onClick={leave}>
               ← Cambiar lugar
             </button>
-            <Donate />
-          </div>
-        </header>
+          </header>
+          <Donate />
+        </div>
 
         <section className="panel info">
           {view === 'overview' ? (
