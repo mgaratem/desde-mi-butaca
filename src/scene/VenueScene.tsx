@@ -51,7 +51,7 @@ function stageFocus(venue: Venue, seat: Seat) {
   return new Vector3(0, venue.stage.height + h, (venue.stage.frontZ + venue.stage.backZ) / 2)
 }
 const DURATION = 1.6 // segundos de la transición de cámara
-const WALK_SPEED = 1.4 // metros por segundo
+const WALK_SPEED = 4 // metros por segundo
 const SUN: [number, number, number] = [-80, 110, 60] // posición del sol de día al aire libre
 
 // Teclas de la caminata: [adelante, derecha]
