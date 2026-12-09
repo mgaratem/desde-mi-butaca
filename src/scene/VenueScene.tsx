@@ -1,13 +1,15 @@
-import { useLayoutEffect, useRef, type ComponentRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ComponentRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { OrbitControls, Sky } from '@react-three/drei'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { PerspectiveCamera, Vector3 } from 'three'
+import { walkable } from '../venues/layout.ts'
 import type { OpenAir, Seat, Venue } from '../venues/types.ts'
 import { Building } from './Building.tsx'
 import { Seats } from './Seats.tsx'
 import { Stage } from './Stage.tsx'
 import { useVenue } from './VenueContext.ts'
+import { walkInput } from './walk.ts'
 
 // Altura de los ojos sobre el piso: persona sentada o de pie
 const EYE_SEATED = 1.15
@@ -49,6 +51,49 @@ function stageFocus(venue: Venue, seat: Seat) {
   return new Vector3(0, venue.stage.height + h, (venue.stage.frontZ + venue.stage.backZ) / 2)
 }
 const DURATION = 1.6 // segundos de la transición de cámara
+const WALK_SPEED = 1.4 // metros por segundo
+const SUN: [number, number, number] = [-80, 110, 60] // posición del sol de día al aire libre
+
+// Teclas de la caminata: [adelante, derecha]
+const WALK_KEYS: Record<string, [number, number]> = {
+  ArrowUp: [1, 0], KeyW: [1, 0], ArrowDown: [-1, 0], KeyS: [-1, 0],
+  ArrowRight: [0, 1], KeyD: [0, 1], ArrowLeft: [0, -1], KeyA: [0, -1],
+}
+
+/** Lleva las teclas de caminata a `walkInput` mientras `active`; no las toma dentro de un menú o campo. */
+function useWalkKeys(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const down = new Set<string>()
+    const update = () => {
+      walkInput.forward = Math.sign([...down].reduce((s, k) => s + WALK_KEYS[k][0], 0))
+      walkInput.right = Math.sign([...down].reduce((s, k) => s + WALK_KEYS[k][1], 0))
+    }
+    const onDown = (e: KeyboardEvent) => {
+      if (!(e.code in WALK_KEYS) || (e.target instanceof HTMLElement && e.target.closest('select, input, textarea'))) return
+      e.preventDefault()
+      down.add(e.code)
+      update()
+    }
+    const onUp = (e: KeyboardEvent) => {
+      down.delete(e.code)
+      update()
+    }
+    const clear = () => {
+      down.clear()
+      update()
+    }
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
+    window.addEventListener('blur', clear)
+    return () => {
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
+      window.removeEventListener('blur', clear)
+      clear()
+    }
+  }, [active])
+}
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 function seatPose(venue: Venue, seat: Seat): Pose {
@@ -111,6 +156,10 @@ function CameraRig({ mode, seat, reset }: { mode: 'overview' | 'seat'; seat: Sea
   const controls = useRef<OrbitControlsImpl>(null)
   const anim = useRef<{ from: Pose; to: Pose; t: number } | null>(null)
   const current = useRef<'overview' | 'seat' | null>(null)
+  // Zona de pie de la posición elegida: ahí se puede caminar
+  const area = seat?.standing ? venue.sectors.find((s) => s.id === seat.sectorId) : undefined
+  const floorArea = area?.kind === 'floor' ? area : null
+  useWalkKeys(mode === 'seat' && !!floorArea)
 
   useLayoutEffect(() => {
     const camera = get().camera as PerspectiveCamera
@@ -139,6 +188,17 @@ function CameraRig({ mode, seat, reset }: { mode: 'overview' | 'seat'; seat: Sea
     const c = controls.current
     if (!c) return
     if (!a && current.current === 'overview' && venue.openAir) keepAboveStageHouse(camera.position, venue.openAir)
+    if (!a && current.current === 'seat' && floorArea && (walkInput.forward || walkInput.right)) {
+      // Caminar por la zona de pie: en el plano, hacia donde se mira, sin salir de la zona
+      const f = c.target.clone().sub(camera.position).setY(0).normalize()
+      const step = new Vector3(walkInput.forward * f.x - walkInput.right * f.z, 0, walkInput.forward * f.z + walkInput.right * f.x)
+      step.normalize().multiplyScalar(WALK_SPEED * Math.min(dt, 0.1))
+      const x = camera.position.x + step.x, z = camera.position.z + step.z
+      if (walkable(venue, floorArea, x, z)) {
+        camera.position.add(step)
+        c.target.add(step)
+      }
+    }
     if (!a) return
     a.t = Math.min(1, a.t + dt / DURATION)
     const k = ease(a.t)
@@ -172,18 +232,67 @@ interface Props {
   onSelect: (seat: Seat) => void
   /** Cambia para volver a la vista general inicial. */
   reset: number
+  /** De día al aire libre; en un recinto techado, con las luces de la sala encendidas. */
+  day: boolean
+  /** Se llama cuando la escena ya dibujó sus primeros cuadros, con los shaders compilados. */
+  onReady: () => void
 }
 
-export function VenueScene({ selected, hovered, view, onHover, onSelect, reset }: Props) {
+/** Avisa con `onReady` después de los primeros cuadros dibujados. */
+function ReadySignal({ onReady }: { onReady: () => void }) {
+  const frames = useRef(0)
+  useFrame(() => {
+    if (++frames.current === 3) onReady()
+  })
+  return null
+}
+
+export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, day, onReady }: Props) {
   const { venue } = useVenue()
+  const outdoor = !!venue.openAir
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: venue.openAir ? 450 : 250 }}>
-      <color attach="background" args={['#07040d']} />
-      <fogExp2 attach="fog" args={['#0b0614', (0.012 * 24.6) / venue.wallRadius]} />
-      <ambientLight intensity={0.35} color="#8a7bb0" />
-      <hemisphereLight args={['#6d5bd0', '#120a1c', 0.5]} />
+      <color attach="background" args={[day ? (outdoor ? '#8fc3ef' : '#2a2730') : '#07040d']} />
+      <fogExp2
+        attach="fog"
+        args={[day ? (outdoor ? '#cfe2f3' : '#45414d') : '#0b0614', ((day && outdoor ? 0.003 : 0.012) * 24.6) / venue.wallRadius]}
+      />
+      {day ? (
+        outdoor ? (
+          <>
+            {/* Día al aire libre: cielo con sol de la tarde */}
+            <Sky distance={400} sunPosition={SUN} turbidity={4} rayleigh={0.8} mieCoefficient={0.004} mieDirectionalG={0.8} />
+            <ambientLight intensity={0.5} color="#ffffff" />
+            <hemisphereLight args={['#cfe6ff', '#7a6f5c', 1.4]} />
+            <directionalLight position={SUN} intensity={3.2} color="#fff1dc" />
+          </>
+        ) : (
+          <>
+            {/* Luces de la sala encendidas: luz blanca pareja desde el techo */}
+            <ambientLight intensity={0.4} color="#ffffff" />
+            <hemisphereLight args={['#fffaf0', '#4a4650', 0.6]} />
+            {[-1, 1].flatMap((sx) =>
+              [-1, 1].map((sz) => (
+                <pointLight
+                  key={`${sx}${sz}`}
+                  position={[sx * venue.wallRadius * 0.45, venue.wallHeight + 4, sz * venue.wallRadius * 0.45]}
+                  intensity={14 * venue.wallRadius}
+                  distance={venue.wallRadius * 3}
+                  decay={1.5}
+                  color="#fff6e6"
+                />
+              )),
+            )}
+          </>
+        )
+      ) : (
+        <>
+          <ambientLight intensity={0.35} color="#8a7bb0" />
+          <hemisphereLight args={['#6d5bd0', '#120a1c', 0.5]} />
+        </>
+      )}
       <pointLight position={[0, 15, 6]} intensity={120} color="#c9b8ff" distance={40} />
-      {venue.openAir && (
+      {venue.openAir && !day && (
         <>
           {/* Noche al aire libre: luz de luna y focos bajo el techo anular */}
           <directionalLight position={[-40, 80, 60]} intensity={0.6} color="#9fb0ff" />
@@ -199,7 +308,7 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect, reset }
         </>
       )}
 
-      <Building />
+      <Building day={day} />
       <Stage />
       <Seats
         selectedId={selected?.id ?? null}
@@ -212,8 +321,9 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect, reset }
       <CameraRig mode={view} seat={selected} reset={reset} />
 
       <EffectComposer>
-        <Bloom mipmapBlur intensity={1.1} luminanceThreshold={0.75} luminanceSmoothing={0.2} />
+        <Bloom mipmapBlur intensity={day ? 0.5 : 1.1} luminanceThreshold={day ? 0.95 : 0.75} luminanceSmoothing={0.2} />
       </EffectComposer>
+      <ReadySignal onReady={onReady} />
     </Canvas>
   )
 }

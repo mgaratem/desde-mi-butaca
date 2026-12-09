@@ -4,10 +4,10 @@ import type { Sector, Venue } from '../venues/types.ts'
 import { useVenue } from '../scene/VenueContext.ts'
 
 // Los sectores de anillo con el mismo nombre se distinguen por su posición
-const optionLabel = (s: Sector) => ((s.kind === 'ring' || s.kind === 'box') && s.detail ? `${s.label} · ${s.detail}` : s.label)
+const optionLabel = (s: Sector) => ((s.kind === 'ring' || s.kind === 'box' || s.kind === 'block') && s.detail ? `${s.label} · ${s.detail}` : s.label)
 
 const groupOf = (venue: Venue, s: Sector) =>
-  s.kind === 'ring' ? (venue.rings.find((r) => r.id === s.ring)?.name ?? '') : s.kind === 'box' ? 'Palcos' : 'Pista'
+  s.kind === 'ring' ? (s.group ?? venue.rings.find((r) => r.id === s.ring)?.name ?? '') : s.kind === 'box' ? 'Palcos' : 'Pista'
 
 interface Props {
   selected: Seat | null
@@ -64,7 +64,7 @@ export function SeatPicker({ selected, onSelect }: Props) {
         <select value={selected?.row ?? ''} disabled={!selected} onChange={(e) => pick(sectorId, Number(e.target.value), selected?.number)}>
           {rows.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {inSector.find((s) => s.row === r)?.rowLabel ?? r}
             </option>
           ))}
         </select>

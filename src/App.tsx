@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { Seat } from './venues/types.ts'
-import { venues } from './venues/index.ts'
+import { venues, withLayout } from './venues/index.ts'
 import { VenueScene } from './scene/VenueScene.tsx'
+import { NavBar } from './ui/NavBar.tsx'
 import { VenueContext } from './scene/VenueContext.ts'
+import { walkInput } from './scene/walk.ts'
 import { Footer } from './ui/Footer.tsx'
 import { SeatPicker } from './ui/SeatPicker.tsx'
 import { VenueMenu } from './ui/VenueMenu.tsx'
@@ -12,22 +14,25 @@ const seatName = (s: Seat) =>
     ? `${s.label} · De pie, fila ${s.row} · Posición ${s.number}`
     : s.bench
       ? `${s.label} · Grada ${s.row} · Posición ${s.number}`
-      : `${s.label} · Fila ${s.row} · Asiento ${s.number}`
+      : `${s.label} · Fila ${s.rowLabel ?? s.row} · Asiento ${s.number}`
 
-// Link directo: ?lugar=<id>&sector=<id>&fila=<n>&asiento=<n>
+// Link directo: ?lugar=<id>&cancha=<id>&luz=dia&sector=<id>&fila=<n>&asiento=<n>
 function readUrl() {
   const q = new URLSearchParams(location.search)
   const entry = venues.find((v) => v.id === q.get('lugar'))
+  const layoutId = entry?.layouts?.some((l) => l.id === q.get('cancha')) ? q.get('cancha') : null
   const seat =
-    entry?.seats.find(
+    (entry ? withLayout(entry, layoutId) : null)?.seats.find(
       (s) => s.sectorId === q.get('sector') && s.row === Number(q.get('fila')) && s.number === Number(q.get('asiento')),
     ) ?? null
-  return { venueId: entry?.id ?? null, seat }
+  return { venueId: entry?.id ?? null, layoutId, day: q.get('luz') === 'dia', seat }
 }
 
-function writeUrl(venueId: string | null, seat: Seat | null) {
+function writeUrl(venueId: string | null, layoutId: string | null, day: boolean, seat: Seat | null) {
   const q = new URLSearchParams()
   if (venueId) q.set('lugar', venueId)
+  if (venueId && layoutId) q.set('cancha', layoutId)
+  if (venueId && day) q.set('luz', 'dia')
   if (seat) {
     q.set('sector', seat.sectorId)
     q.set('fila', String(seat.row))
@@ -59,11 +64,15 @@ function App() {
   const [hovered, setHovered] = useState<Seat | null>(null)
   const [view, setView] = useState<'overview' | 'seat'>(initial.seat ? 'seat' : 'overview')
   const [reset, setReset] = useState(0)
+  const [layoutId, setLayoutId] = useState<string | null>(initial.layoutId)
+  const [day, setDay] = useState(initial.day)
+  // Escena que ya dibujó sus primeros cuadros; mientras no coincida con la actual se muestra la pantalla de carga
+  const [readyKey, setReadyKey] = useState<string | null>(null)
 
   useEffect(() => {
-    writeUrl(venueId, selected)
+    writeUrl(venueId, layoutId, day, selected)
     updateHead(venueId, selected)
-  }, [venueId, selected])
+  }, [venueId, layoutId, day, selected])
 
   const select = (seat: Seat) => {
     setSelected(seat)
@@ -73,18 +82,83 @@ function App() {
 
   const leave = () => {
     setVenueId(null)
+    setLayoutId(null)
+    setSelected(null)
+    setHovered(null)
+    setView('overview')
+  }
+
+  // Otra configuración de cancha cambia las butacas: se vuelve a la vista general
+  const pickLayout = (id: string) => {
+    setLayoutId(id)
     setSelected(null)
     setHovered(null)
     setView('overview')
   }
 
   if (!venueId) return <VenueMenu onPick={setVenueId} />
-  const entry = venues.find((v) => v.id === venueId)!
+  const base = venues.find((v) => v.id === venueId)!
+  const entry = withLayout(base, layoutId)
+  const roofed = !entry.venue.openAir
+  const floorIds = new Set(entry.venue.sectors.filter((s) => s.kind === 'floor').map((s) => s.id))
+  const walking = view === 'seat' && !!selected && floorIds.has(selected.sectorId)
+
+  // Caminar: desde la posición de pie elegida o, si no hay, desde el centro de la última zona de pie
+  const walk = () => {
+    if (selected && floorIds.has(selected.sectorId)) return setView('seat')
+    const lastFloor = [...floorIds].at(-1)
+    const spots = entry.seats.filter((s) => s.sectorId === lastFloor)
+    if (!spots.length) return
+    const midZ = (Math.min(...spots.map((s) => s.z)) + Math.max(...spots.map((s) => s.z))) / 2
+    const near = (s: Seat) => s.x ** 2 + (s.z - midZ) ** 2
+    select(spots.reduce((a, b) => (near(b) < near(a) ? b : a)))
+  }
+
+  // Restablecer: vuelve a la vista general inicial, sin asiento elegido
+  const resetView = () => {
+    setSelected(null)
+    setHovered(null)
+    setView('overview')
+    setReset((n) => n + 1)
+  }
+  // Botón de caminata en pantalla: mueve mientras se mantiene presionado
+  const walkButton = (label: string, text: string, forward: number, right: number) => (
+    <button
+      aria-label={label}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        Object.assign(walkInput, { forward, right })
+      }}
+      onPointerUp={() => Object.assign(walkInput, { forward: 0, right: 0 })}
+      onPointerCancel={() => Object.assign(walkInput, { forward: 0, right: 0 })}
+    >
+      {text}
+    </button>
+  )
+
+  const sceneKey = `${entry.id}/${layoutId ?? ''}`
+  const layoutLabel = base.layouts?.find((l) => l.id === layoutId)?.label ?? base.layouts?.[0].label
 
   return (
     <VenueContext.Provider value={entry}>
       <main className={hovered && view === 'overview' ? 'app pointing' : 'app'}>
-        <VenueScene key={entry.id} selected={selected} hovered={hovered} view={view} onHover={setHovered} onSelect={select} reset={reset} />
+        <VenueScene
+          key={sceneKey}
+          selected={selected}
+          hovered={hovered}
+          view={view}
+          onHover={setHovered}
+          onSelect={select}
+          reset={reset}
+          day={day}
+          onReady={() => setReadyKey(sceneKey)}
+        />
+        <div className={readyKey === sceneKey ? 'loading done' : 'loading'} aria-hidden={readyKey === sceneKey}>
+          <p className="loading-kicker">Cargando recinto</p>
+          <h2>{entry.name}</h2>
+          {layoutLabel && <p className="loading-layout">{layoutLabel}</p>}
+          <div className="loading-bar" />
+        </div>
 
         <header className="panel brand">
           <h1>¿Se ve desde mi butaca?</h1>
@@ -106,8 +180,7 @@ function App() {
                 <span className="touch-only">Usa los menús o toca un asiento. Arrastra para girar y pellizca para acercarte.</span>
               </p>
               <SeatPicker selected={selected} onSelect={select} />
-              {selected && <button onClick={() => setView('seat')}>Volver a {seatName(selected)}</button>}
-              <button className="link" onClick={() => setReset((n) => n + 1)}>
+              <button className="link" onClick={resetView}>
                 Restablecer vista
               </button>
             </>
@@ -116,13 +189,44 @@ function App() {
               <>
                 <p className="seat">{seatName(selected)}</p>
                 {selected.estimated && <p className="warn">Ubicación estimada: la ticketera no publica filas ni asientos de este sector.</p>}
-                <p className="hint">Arrastra para mirar alrededor.</p>
+                <p className="hint">
+                  Arrastra para mirar alrededor.
+                  {walking && (
+                    <>
+                      <span className="pointer-only"> Usa las flechas o W, A, S, D para caminar por la cancha.</span>
+                      <span className="touch-only"> Mantén presionadas las flechas para caminar por la cancha.</span>
+                    </>
+                  )}
+                </p>
+                {walking && (
+                  <div className="walk touch-only">
+                    {walkButton('Caminar hacia la izquierda', '←', 0, -1)}
+                    {walkButton('Caminar hacia adelante', '↑', 1, 0)}
+                    {walkButton('Caminar hacia atrás', '↓', -1, 0)}
+                    {walkButton('Caminar hacia la derecha', '→', 0, 1)}
+                  </div>
+                )}
                 <SeatPicker selected={selected} onSelect={select} />
-                <button onClick={() => setView('overview')}>Vista general</button>
               </>
             )
           )}
         </section>
+
+        <NavBar
+          view={view}
+          hasSeat={!!selected}
+          canWalk={floorIds.size > 0}
+          walking={walking}
+          layouts={base.layouts}
+          layoutId={layoutId}
+          day={day}
+          roofed={roofed}
+          onSeat={() => setView('seat')}
+          onOverview={() => setView('overview')}
+          onWalk={walk}
+          onLayout={pickLayout}
+          onDay={() => setDay((d) => !d)}
+        />
 
         <Footer className="overlay" />
       </main>

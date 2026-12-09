@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { MeshReflectorMaterial } from '@react-three/drei'
-import { BackSide, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from 'three'
+import { BackSide, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
 import { BOX_STEP_RUN, pistaOutline, ringAisles, ringLastRow, rowFloor, rowRadius, vomitoryRows } from '../venues/layout.ts'
+import { ovalDeg, ovalPoint, warpGeometry } from '../venues/oval.ts'
 import type { BoxSector, Exit, OpenAir, Ring, Seat, Venue } from '../venues/types.ts'
 import { prism, ringBlock } from './geometry.ts'
 import { exitSignTexture } from './textures.ts'
@@ -19,11 +20,14 @@ const walkwayOf = (ring: Ring) => ring.walkwayFloor ?? ring.firstRowFloor - ring
 
 /** Arco que ocupan los asientos de un anillo en cada lado, con margen para los extremos de las filas. */
 function ringArcs(seats: Seat[], venue: Venue, ring: Ring) {
+  const fixed = venue.ringArcs?.[ring.id]
+  if (fixed) return fixed
+  const L = venue.oval?.straight
   const ids = new Set(venue.sectors.filter((s) => s.kind === 'ring' && s.ring === ring.id).map((s) => s.id))
   return [-1, 1].flatMap((sign) => {
     const angles = seats
       .filter((s) => ids.has(s.sectorId) && Math.sign(s.x) === sign)
-      .map((s) => (Math.atan2(s.x, -s.z) * 180) / Math.PI)
+      .map((s) => (L === undefined ? (Math.atan2(s.x, -s.z) * 180) / Math.PI : ovalDeg(L, s.x, s.z)))
     // Cada lado termina en el eje (±180°): si el margen lo cruzara, los dos lados dibujarían las mismas
     // gradas en el mismo lugar
     return angles.length ? [{ fromDeg: Math.max(-180, Math.min(...angles) - 1.5), toDeg: Math.min(180, Math.max(...angles) + 1.5) }] : []
@@ -265,12 +269,12 @@ function ExitDoor({ exit, sign }: { exit: Exit; sign: ReturnType<typeof exitSign
   )
 }
 
-export function Building() {
+export function Building({ day = false }: { day?: boolean }) {
   const { venue, seats } = useVenue()
   const WALL_R = venue.wallRadius
   const WALL_H = venue.wallHeight
   // Muro poligonal: el radio del cilindro es el de las esquinas, así las caras quedan a WALL_R
-  const sides = venue.wallSides || 96
+  const sides = venue.wallSides || (venue.oval ? 192 : 96)
   const cornerR = venue.wallSides ? WALL_R / Math.cos(Math.PI / sides) : WALL_R
   const thetaStart = venue.wallSides ? Math.PI / sides : 0
 
@@ -290,7 +294,7 @@ export function Building() {
           const rowArc = clipArc(venue, arc, r + ring.rowDepth / 2)
           if (!rowArc) continue
           for (const [a0, a1] of arcWithoutWells(venue, ring, row, r, rowArc.fromDeg, rowArc.toDeg)) {
-            tiers.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, a0, a1, rowFloor(ring, row)))
+            tiers.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, a0, a1, rowFloor(ring, row), ring.overhang?.soffit))
           }
         }
         const front = frontOf(ring)
@@ -301,6 +305,13 @@ export function Building() {
           const top = ring.firstRowFloor + 0.55
           walls.push(ringBlock(front - 0.18, front, frontArc.fromDeg, frontArc.toDeg, top))
           strips.push(ringBlock(front - 0.2, front - 0.18, frontArc.fromDeg, frontArc.toDeg, top - 0.08, top - 0.32))
+        } else if (ring.overhang) {
+          // Losa en voladizo sobre el anillo anterior, con baranda y franja de luz en el borde
+          const { edge, soffit } = ring.overhang
+          const floor = walkwayOf(ring)
+          tiers.push(ringBlock(edge, front, frontArc.fromDeg, frontArc.toDeg, floor, soffit))
+          walls.push(ringBlock(edge, edge + 0.12, frontArc.fromDeg, frontArc.toDeg, floor + 1.0, floor))
+          strips.push(ringBlock(edge - 0.02, edge, frontArc.fromDeg, frontArc.toDeg, soffit + 0.2, soffit + 0.05))
         } else {
           // Pasillo de acceso desde el anillo anterior y borde iluminado
           // Empieza detrás del muro de la última fila del anillo anterior
@@ -309,7 +320,10 @@ export function Building() {
         }
         const back = backOf(venue, ring)
         const backArc = clipArc(venue, arc, back + 0.2)
-        if (next && backArc) {
+        if (next?.overhang && backArc) {
+          // Muro detrás de la última fila, hasta la losa del anillo siguiente
+          walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, next.overhang.soffit))
+        } else if (next && backArc) {
           // Muro claro con pasamanos de madera detrás de la última fila
           const top = walkwayOf(next) + 0.95
           walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, top))
@@ -404,8 +418,25 @@ export function Building() {
       roof = { kind: 'open' }
     }
     const open = venue.openAir ? openAirParts(venue.openAir) : null
-    return { tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof, open }
-  }, [venue, seats, WALL_R, WALL_H, cornerR])
+
+    // Piso, muro perimetral y cúpula. El piso se dibuja en el plano XY, que el material reflectante
+    // espera, y la malla lo gira al plano horizontal.
+    const shell = {
+      floor: new CircleGeometry(cornerR, sides, thetaStart).rotateX(-Math.PI / 2),
+      wall: new CylinderGeometry(cornerR, cornerR, WALL_H, sides, 1, true, thetaStart),
+      band: new CylinderGeometry(cornerR - 1.2, cornerR - 1.2, 1.4, sides, 1, true, thetaStart),
+      glass: new CylinderGeometry(cornerR - 1.3, cornerR - 1.3, 0.8, sides, 1, true, thetaStart),
+      dome: roof.kind === 'dome' ? new SphereGeometry(roof.r, 96, 32, 0, Math.PI * 2, 0, roof.phi) : null,
+    }
+    const L = venue.oval?.straight
+    if (L !== undefined) {
+      for (const list of [tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails]) for (const g of list) warpGeometry(g, L)
+      for (const g of Object.values(shell)) if (g) warpGeometry(g, L)
+      if (roof.kind === 'dome') warpGeometry(roof.ribs, L)
+    }
+    shell.floor.rotateX(Math.PI / 2)
+    return { tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof, open, shell }
+  }, [venue, seats, WALL_R, WALL_H, cornerR, sides, thetaStart])
 
   // Libera las geometrías anteriores al recalcularlas o al desmontar la escena
   useEffect(
@@ -414,6 +445,7 @@ export function Building() {
         if (Array.isArray(v)) for (const g of v) if (g instanceof BufferGeometry) g.dispose()
       }
       parts.pista.dispose()
+      for (const g of Object.values(parts.shell)) g?.dispose()
       if (parts.roof.kind === 'dome') parts.roof.ribs.dispose()
       else if (parts.roof.kind === 'flat') parts.roof.grid.dispose()
       if (parts.open) for (const list of Object.values(parts.open)) for (const g of list) g.dispose()
@@ -424,13 +456,18 @@ export function Building() {
   const sign = useMemo(() => exitSignTexture(), [])
   useEffect(() => () => sign.dispose(), [sign])
   const booth = venue.controlBooth
-  const balconyLights = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2)
+  const balconyLights = Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2
+    const r = WALL_R - 1.35
+    if (!venue.oval) return { key: a, x: r * Math.cos(a), z: r * Math.sin(a) }
+    const p = ovalPoint(venue.oval.straight, (Math.atan2(Math.cos(a), -Math.sin(a)) * 180) / Math.PI, r)
+    return { key: a, x: p.x, z: p.z }
+  })
   const { roof } = parts
 
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[cornerR, sides, thetaStart]} />
+      <mesh rotation-x={-Math.PI / 2} geometry={parts.shell.floor}>
         <MeshReflectorMaterial
           resolution={1024}
           blur={[300, 80]}
@@ -438,13 +475,13 @@ export function Building() {
           mixStrength={6}
           roughness={0.85}
           depthScale={0.6}
-          color="#0d0a14"
-          metalness={0.4}
+          color={day ? '#3b3742' : '#0d0a14'}
+          metalness={day ? 0.1 : 0.4}
           mirror={0}
         />
       </mesh>
       <mesh geometry={parts.pista}>
-        <meshStandardMaterial color="#2a1e34" roughness={0.6} metalness={0.2} />
+        <meshStandardMaterial color={day ? '#55505c' : '#2a1e34'} roughness={0.6} metalness={0.2} />
       </mesh>
       {parts.tiers.map((g, i) => (
         <mesh key={i} geometry={g}>
@@ -485,20 +522,17 @@ export function Building() {
       {/* Muro perimetral, franja superior y baranda del balcón técnico */}
       {!venue.openAir && (
         <>
-      <mesh position-y={WALL_H / 2}>
-        <cylinderGeometry args={[cornerR, cornerR, WALL_H, sides, 1, true, thetaStart]} />
+      <mesh position-y={WALL_H / 2} geometry={parts.shell.wall}>
         <meshStandardMaterial color={venue.colors.wall} roughness={0.95} side={BackSide} />
       </mesh>
-      <mesh position-y={WALL_H - 1.5}>
-        <cylinderGeometry args={[cornerR - 1.2, cornerR - 1.2, 1.4, sides, 1, true, thetaStart]} />
+      <mesh position-y={WALL_H - 1.5} geometry={parts.shell.band}>
         <meshStandardMaterial color={venue.colors.band} roughness={0.9} side={BackSide} />
       </mesh>
-      <mesh position-y={WALL_H - 0.4}>
-        <cylinderGeometry args={[cornerR - 1.3, cornerR - 1.3, 0.8, sides, 1, true, thetaStart]} />
+      <mesh position-y={WALL_H - 0.4} geometry={parts.shell.glass}>
         <meshStandardMaterial color="#141019" metalness={0.6} roughness={0.5} transparent opacity={0.7} side={BackSide} />
       </mesh>
-      {balconyLights.map((a) => (
-        <mesh key={a} position={[(WALL_R - 1.35) * Math.cos(a), WALL_H - 0.2, (WALL_R - 1.35) * Math.sin(a)]}>
+      {balconyLights.map(({ key, x, z }) => (
+        <mesh key={key} position={[x, WALL_H - 0.2, z]}>
           <sphereGeometry args={[0.12, 8, 8]} />
           <meshBasicMaterial color={glow('#7fb8ff', 4)} toneMapped={false} />
         </mesh>
@@ -573,9 +607,8 @@ export function Building() {
 
       {roof.kind === 'dome' ? (
         <>
-          <mesh position-y={roof.c}>
-            <sphereGeometry args={[roof.r, 96, 32, 0, Math.PI * 2, 0, roof.phi]} />
-            <meshStandardMaterial color="#0e0a16" roughness={1} side={BackSide} />
+          <mesh position-y={roof.c} geometry={parts.shell.dome!}>
+            <meshStandardMaterial color={day ? '#d9d7df' : '#0e0a16'} roughness={1} side={BackSide} />
           </mesh>
           <lineSegments geometry={roof.ribs}>
             <lineBasicMaterial color="#3b2d58" transparent opacity={0.6} />
@@ -586,7 +619,7 @@ export function Building() {
           {/* Techo plano oscuro con reticulado de vigas; el muro sube hasta el techo */}
           <mesh position-y={roof.y} rotation-x={Math.PI / 2}>
             <circleGeometry args={[cornerR, sides, thetaStart]} />
-            <meshStandardMaterial color="#0b0810" roughness={1} />
+            <meshStandardMaterial color={day ? '#4a4652' : '#0b0810'} roughness={1} />
           </mesh>
           <mesh position-y={(WALL_H + roof.y) / 2}>
             <cylinderGeometry args={[cornerR, cornerR, roof.y - WALL_H, sides, 1, true, thetaStart]} />

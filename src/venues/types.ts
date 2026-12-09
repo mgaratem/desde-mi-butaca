@@ -12,6 +12,8 @@ export interface RingRow {
   numbers?: (number | null)[]
   /** Centro angular de la fila (grados); por defecto, el centro del sector. */
   centerDeg?: number
+  /** Nombre de la fila en la ticketera, cuando no es el de su posición en el anillo. */
+  label?: string
 }
 
 export interface RingSector {
@@ -22,6 +24,8 @@ export interface RingSector {
   ring: string
   /** Posición dentro del anillo, para distinguir sectores con el mismo nombre en el selector. */
   detail?: string
+  /** Grupo del selector de asientos; por defecto, el nombre del anillo. */
+  group?: string
   fromDeg: number
   toDeg: number
   rows: RingRow[]
@@ -53,6 +57,9 @@ export interface FloorSector {
   label: string
   /** Distancia entre posiciones, en metros. */
   spacing: number
+  /** Parte de la pista entre estos valores de z, separada del resto por una valla; por defecto, toda. */
+  zFrom?: number
+  zTo?: number
   estimated: boolean
 }
 
@@ -108,7 +115,22 @@ export interface OpenAir {
   }
 }
 
-export type Sector = RingSector | PistaSector | FloorSector | BoxSector
+/**
+ * Bloque de butacas sobre la pista: filas rectas, paralelas al escenario. La posición en x de cada
+ * número sale de `pista.columns`.
+ */
+export interface BlockSector {
+  kind: 'block'
+  id: string
+  label: string
+  detail?: string
+  /** z de la primera fila; las siguientes se alejan del escenario cada `pista.rowDepth`. */
+  firstRowZ: number
+  rows: { row: number; numbers: number[] }[]
+  estimated: boolean
+}
+
+export type Sector = RingSector | PistaSector | FloorSector | BoxSector | BlockSector
 
 export interface Ring {
   id: string
@@ -122,6 +144,12 @@ export interface Ring {
   walkwayFloor?: number
   /** Gradas de hormigón que sirven de asiento corrido, sin butacas. */
   bench?: boolean
+  /**
+   * Voladizo sobre las últimas filas del anillo anterior: el pasillo de acceso es una losa con borde
+   * en `edge` (distancia al centro) y cara inferior a la altura `soffit`, que es también la base de
+   * las gradas del anillo.
+   */
+  overhang?: { edge: number; soffit: number }
 }
 
 export interface Exit {
@@ -165,7 +193,15 @@ export interface Venue {
     centerAisle: number
     /** Contorno de la pista en (x, z); si falta, se usa la D de `radius` y `frontZ`. */
     outline?: [number, number][]
+    /** Columnas de butacas de los bloques: números `first`–`last`, el primero en x = `x`. */
+    columns?: { first: number; last: number; x: number }[]
   }
+  /** Recinto ovalado: mitad del largo de los lados rectos de cada fila (ver venues/oval.ts). */
+  oval?: { straight: number }
+  /** Letras de las filas en orden (fila 1 = primera letra), si la ticketera las nombra con letras. */
+  rowLetters?: string
+  /** Arcos con gradas de cada anillo, cuando hay gradas sin butacas a la venta. */
+  ringArcs?: Record<string, { fromDeg: number; toDeg: number }[]>
   /** Radio interior del muro perimetral. */
   wallRadius: number
   /** Lados del muro perimetral; 0 = circular. */
@@ -209,6 +245,8 @@ export interface Seat {
   label: string
   zone: string
   row: number
+  /** Nombre de la fila en la ticketera, si no es su número. */
+  rowLabel?: string
   number: number
   /** Posición de pie (zona sin butacas). */
   standing: boolean

@@ -1,4 +1,5 @@
-import type { Ring, RingSector, Seat, Sector, Venue, Vomitory } from './types.ts'
+import { metersPerDeg, ovalPoint } from './oval.ts'
+import type { FloorSector, Ring, RingSector, Seat, Sector, Venue, Vomitory } from './types.ts'
 
 /** Fondo de cada escalón frente a un palco recto. */
 export const BOX_STEP_RUN = 0.45
@@ -11,6 +12,19 @@ export const rowFloor = (ring: Ring, row: number) => ring.firstRowFloor + (row -
 
 /** Zona de color del sector: su nombre, o el nombre sin el sufijo de lado ("Super VIP A" → "Super VIP"). */
 const zoneOf = (venue: Venue, s: Sector) => (s.label in venue.zones ? s.label : s.label.replace(/ [AB]$/, ''))
+
+/** Ángulo (rad) que ocupa un metro de fila a distancia `r` del centro, o del eje en un recinto ovalado. */
+const perMeter = (venue: Venue, r: number) => (venue.oval ? rad(1 / metersPerDeg(venue.oval.straight, r)) : 1 / r)
+
+/** Posición y orientación de un punto de fila a distancia `r` y ángulo `a` (rad). */
+function ringPoint(venue: Venue, a: number, r: number) {
+  const p = venue.oval ? ovalPoint(venue.oval.straight, deg(a), r) : null
+  const n = p ? rad(p.normal) : a
+  return { x: p ? p.x : r * Math.sin(a), z: p ? p.z : -r * Math.cos(a), yaw: Math.atan2(Math.sin(n), -Math.cos(n)) }
+}
+
+/** Nombre de la fila en la ticketera, si no es su número. */
+const rowLabelOf = (venue: Venue, row: number, label?: string) => label ?? venue.rowLetters?.[row - 1]
 
 /** Última fila de un anillo. */
 export const ringLastRow = (venue: Venue, ring: Ring) =>
@@ -27,7 +41,7 @@ export function vomitoryRows(venue: Venue, ring: Ring, v: Vomitory): [number, nu
 function inVomitory(venue: Venue, ring: Ring, row: number, a: number, radius: number) {
   return (venue.vomitories ?? []).some((v) => {
     if (v.ring !== ring.id) return false
-    const off = Math.abs(Math.atan2(Math.sin(a - rad(v.deg)), Math.cos(a - rad(v.deg)))) * radius
+    const off = Math.abs(Math.atan2(Math.sin(a - rad(v.deg)), Math.cos(a - rad(v.deg)))) / perMeter(venue, radius)
     const [from, to] = vomitoryRows(venue, ring, v)
     const reach = row >= from && row <= to ? 0 : v.width / 2
     return off >= reach - venue.seatPitch / 2 && off < v.width / 2 + venue.aisleWidth + venue.seatPitch / 2
@@ -69,6 +83,16 @@ function edgeDistance([x, z]: [number, number], poly: [number, number][]) {
   return best
 }
 
+/**
+ * true si una persona puede estar en (x, z) dentro de la zona de pie: dentro de la pista, a `margin`
+ * de su borde y entre las vallas de la zona.
+ */
+export function walkable(venue: Venue, sector: FloorSector, x: number, z: number, margin = 0.3) {
+  const outline = pistaOutline(venue)
+  if ((sector.zFrom !== undefined && z < sector.zFrom + margin) || (sector.zTo !== undefined && z > sector.zTo - margin)) return false
+  return inside([x, z], outline) && edgeDistance([x, z], outline) >= margin
+}
+
 interface SideLayout {
   ring: Ring
   sectors: RingSector[]
@@ -93,7 +117,7 @@ function ringSides(venue: Venue): SideLayout[] {
     sectors.sort((a, b) => a.fromDeg - b.fromDeg)
     const ring = venue.rings.find((r) => r.id === sectors[0].ring)!
     const need = sectors.map((s) =>
-      Math.max(...s.rows.map((r) => ((r.numbers?.length ?? r.seats) * venue.seatPitch) / rowRadius(ring, r.row))),
+      Math.max(...s.rows.map((r) => (r.numbers?.length ?? r.seats) * venue.seatPitch * perMeter(venue, rowRadius(ring, r.row)))),
     )
     if (venue.ringLayout === 'mapped') {
       // Cada sector centrado en su ángulo del mapa; el pasillo queda al medio del espacio entre sectores
@@ -105,7 +129,7 @@ function ringSides(venue: Venue): SideLayout[] {
       return { ring, sectors, bounds, aisles }
     }
     const sideMid = rad((sectors[0].fromDeg + sectors[sectors.length - 1].toDeg) / 2)
-    const aisleAngle = venue.aisleWidth / rowRadius(ring, ring.firstRow)
+    const aisleAngle = venue.aisleWidth * perMeter(venue, rowRadius(ring, ring.firstRow))
     let cursor = sideMid - (need.reduce((a, b) => a + b, 0) + (sectors.length - 1) * aisleAngle) / 2
     const bounds: [number, number][] = []
     const aisles: number[] = []
@@ -137,14 +161,14 @@ export function layoutSeats(venue: Venue): Seat[] {
   for (const { ring, sectors, bounds } of ringSides(venue)) {
     sectors.forEach((s, k) => {
       const center = (bounds[k][0] + bounds[k][1]) / 2
-      for (const { row, seats: count, numbers, centerDeg } of s.rows) {
+      for (const { row, seats: count, numbers, centerDeg, label } of s.rows) {
         const radius = rowRadius(ring, row)
         const floorY = rowFloor(ring, row)
         const mid = centerDeg === undefined ? center : rad(centerDeg)
         const n = numbers?.length ?? count
         let number = 0
         for (let j = 0; j < n; j++) {
-          const a = mid + ((n - 1) / 2 - j) * (pitch / radius)
+          const a = mid + ((n - 1) / 2 - j) * pitch * perMeter(venue, radius)
           if (numbers) {
             if (numbers[j] === null) continue
             number = numbers[j]!
@@ -152,19 +176,22 @@ export function layoutSeats(venue: Venue): Seat[] {
             if (inVomitory(venue, ring, row, a, radius)) continue
             number++
           }
+          const { x, z, yaw } = ringPoint(venue, a, radius)
+          const rowLabel = rowLabelOf(venue, row, label)
           seats.push({
             id: `${s.id}/${row}/${number}`,
             sectorId: s.id,
             label: s.label,
             zone: zoneOf(venue, s),
             row,
+            ...(rowLabel && { rowLabel }),
             number,
             standing: false,
             ...(ring.bench && { bench: true }),
-            yaw: Math.atan2(Math.sin(a), -Math.cos(a)),
-            x: radius * Math.sin(a),
+            yaw,
+            x,
             floorY,
-            z: -radius * Math.cos(a),
+            z,
             estimated: s.estimated,
           })
         }
@@ -192,6 +219,30 @@ export function layoutSeats(venue: Venue): Seat[] {
             floorY: 0,
             z: firstRowZ + (row - 1) * rowDepth,
             estimated: sector.estimated || !!estimated,
+          })
+        }
+      }
+    }
+    if (sector.kind === 'block') {
+      const columns = venue.pista.columns ?? []
+      for (const { row, numbers } of sector.rows) {
+        const rowLabel = rowLabelOf(venue, row)
+        for (const number of numbers) {
+          const c = columns.find((c) => number >= c.first && number <= c.last)!
+          seats.push({
+            id: `${sector.id}/${row}/${number}`,
+            sectorId: sector.id,
+            label: sector.label,
+            zone: zoneOf(venue, sector),
+            row,
+            ...(rowLabel && { rowLabel }),
+            number,
+            standing: false,
+            yaw: 0,
+            x: c.x + (number - c.first) * pitch,
+            floorY: 0,
+            z: sector.firstRowZ + (row - 1) * venue.pista.rowDepth,
+            estimated: sector.estimated,
           })
         }
       }
@@ -230,10 +281,12 @@ export function layoutSeats(venue: Venue): Seat[] {
       const xs = outline.map(([x]) => x), zs = outline.map(([, z]) => z)
       const d = sector.spacing
       let row = 0
-      for (let z = Math.min(...zs) + d; z <= Math.max(...zs) - d / 2; z += d) {
+      const z0 = sector.zFrom === undefined ? Math.min(...zs) + d : sector.zFrom + d / 2
+      const z1 = Math.min(Math.max(...zs), sector.zTo ?? Infinity)
+      for (let z = z0; z <= z1 - d / 2; z += d) {
         const line: number[] = []
         for (let x = Math.min(...xs) + d / 2; x <= Math.max(...xs); x += d) {
-          if (inside([x, z], outline) && edgeDistance([x, z], outline) >= d / 2) line.push(x)
+          if (walkable(venue, sector, x, z, d / 2)) line.push(x)
         }
         if (!line.length) continue
         row++

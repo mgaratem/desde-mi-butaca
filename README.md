@@ -7,8 +7,9 @@ Sitio web para ver en 3D cómo se ve el escenario desde un asiento específico d
 - Teatro La Cúpula
 - Teatro Caupolicán
 - Anfiteatro Quinta Vergara
+- Santander Arena (ex Movistar Arena)
 
-Próximamente: Estadio Nacional, Estadio La Florida, Santander Arena (ex Movistar Arena), Teatro Coliseo, Teatro Teletón y Teatro Nescafé de las Artes.
+Próximamente: Estadio Nacional, Estadio La Florida, Teatro Coliseo, Teatro Teletón y Teatro Nescafé de las Artes.
 
 ## Stack
 
