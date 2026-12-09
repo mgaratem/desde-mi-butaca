@@ -1,18 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <clipPath id="r"><rect width="64" height="64" rx="14"/></clipPath>
-    <linearGradient id="stage" x1="0" x2="1"><stop offset="0" stop-color="#ff6fb8"/><stop offset="0.5" stop-color="#c59bff"/><stop offset="1" stop-color="#5cc8ff"/></linearGradient>
-    <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6b8ff"/><stop offset="1" stop-color="#7a4dff"/></linearGradient>
-    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b48cff" stop-opacity="0.5"/><stop offset="1" stop-color="#b48cff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="seat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b48cff"/><stop offset="0.6" stop-color="#7a4dff"/><stop offset="1" stop-color="#ff6fb8"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0" r="0.75"><stop offset="0" stop-color="#5cc8ff" stop-opacity="0.4"/><stop offset="1" stop-color="#5cc8ff" stop-opacity="0"/></radialGradient>
   </defs>
-  <g clip-path="url(#r)">
-    <rect width="64" height="64" fill="#120a20"/>
-    <path d="M16 16 L30 16 L38 46 L6 46 Z" fill="url(#beam)" opacity="0.6"/>
-    <path d="M34 16 L48 16 L58 46 L26 46 Z" fill="url(#beam)" opacity="0.6"/>
-    <rect x="11" y="10" width="42" height="7" rx="3.5" fill="url(#stage)"/>
-    <path d="M1 64 V47 a8 6.5 0 0 1 16 0 V64 Z" fill="#4a3399"/>
-    <path d="M47 64 V47 a8 6.5 0 0 1 16 0 V64 Z" fill="#4a3399"/>
-    <path d="M20 64 V41 a12 9 0 0 1 24 0 V64 Z" fill="url(#seat)"/>
-    <path d="M25 64 V43 a7 5.5 0 0 1 14 0 V64 Z" fill="#120a20" opacity="0.22"/>
-  </g>
+  <rect width="64" height="64" rx="14" fill="#120a20"/>
+  <rect width="64" height="64" rx="14" fill="url(#glow)"/>
+  <g transform="translate(32 32) scale(1.12) translate(-32 -37.2)">
+  <path d="M13 51 V41 Q13 38 16 38 H18 V31 Q18 28 21 28 H43 Q46 28 46 31 V38 H48 Q51 38 51 41 V51 Z" fill="url(#seat)"/>
+  <circle cx="32" cy="24" r="5.5" fill="#f1e6ff"/>
+  <path d="M21 47 V38 Q21 32 27 32 H37 Q43 32 43 38 V47 H40.5 V53.5 Q40.5 56 38 56 H36 Q33.5 56 33.5 53.5 V47 H30.5 V53.5 Q30.5 56 28 56 H26 Q23.5 56 23.5 53.5 V47 Z" fill="#f1e6ff"/>
+</g>
 </svg>
