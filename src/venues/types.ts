@@ -201,8 +201,11 @@ export interface Venue {
     /** Columnas de butacas de los bloques: números `first`–`last`, el primero en x = `x`. */
     columns?: { first: number; last: number; x: number }[]
   }
-  /** Recinto ovalado: mitad del largo de los lados rectos de cada fila (ver venues/oval.ts). */
-  oval?: { straight: number }
+  /**
+   * Recinto ovalado: mitad del largo de los lados rectos de cada fila y, si los extremos también son
+   * rectos, mitad de su ancho (ver venues/oval.ts).
+   */
+  oval?: { straight: number; straightX?: number }
   /** Letras de las filas en orden (fila 1 = primera letra), si la ticketera las nombra con letras. */
   rowLetters?: string
   /** Arcos con gradas de cada anillo, cuando hay gradas sin butacas a la venta. */
@@ -218,6 +221,16 @@ export interface Venue {
    * entre z = ±`zHalf`, con columnas en su borde exterior.
    */
   canopy?: { x0: number; x1: number; zHalf: number; bottom: number; top: number }
+  /**
+   * Techo sobre un lado recto (`side` 1 = x > 0, −1 = x < 0): losa entre las distancias |x| `inner` y
+   * `outer` y entre z = `zFrom` y `zTo`, con su cara inferior a `frontBottom` en el borde hacia la cancha
+   * y a `backBottom` en el de atrás, y mástiles en el borde de atrás.
+   */
+  standRoofs?: { side: 1 | -1; inner: number; outer: number; zFrom: number; zTo: number; frontBottom: number; backBottom: number }[]
+  /** Palco cerrado de vidrio detrás de la última fila de un lado recto: caja entre |x| `inner` y `outer`. */
+  glassBoxes?: { side: 1 | -1; inner: number; outer: number; zFrom: number; zTo: number; bottom: number; top: number }[]
+  /** Carpa de la mesa de sonido sobre la cancha: centrada en `x`, desde `zFrom` hacia el fondo. */
+  foh?: { x: number; zFrom: number; width: number; depth: number; height: number }
   openAir?: OpenAir
   /** Vista general fija, para recintos donde no sirve la proporcional al muro. */
   overview?: { pos: [number, number, number]; look: [number, number, number] }

@@ -22,7 +22,7 @@ const walkwayOf = (ring: Ring) => ring.walkwayFloor ?? ring.firstRowFloor - ring
 function ringArcs(seats: Seat[], venue: Venue, ring: Ring) {
   const fixed = venue.ringArcs?.[ring.id]
   if (fixed) return fixed
-  const L = venue.oval?.straight
+  const L = venue.oval
   const ids = new Set(venue.sectors.filter((s) => s.kind === 'ring' && s.ring === ring.id).map((s) => s.id))
   return [-1, 1].flatMap((sign) => {
     const angles = seats
@@ -84,7 +84,7 @@ function roofGrid(size: number, y: number, step: number) {
  * el pasillo de lado, en metros, a la misma distancia en todas las filas.
  */
 /** Grados que ocupa un metro de fila a distancia `r`, también en un recinto ovalado. */
-const degPerMeter = (venue: Venue, r: number) => (venue.oval ? 1 / metersPerDeg(venue.oval.straight, r) : 180 / Math.PI / r)
+const degPerMeter = (venue: Venue, r: number) => (venue.oval ? 1 / metersPerDeg(venue.oval, r) : 180 / Math.PI / r)
 
 function aisleSteps(venue: Venue, ring: Ring, centerDeg: number, offset = 0) {
   const steps: BufferGeometry[] = []
@@ -439,7 +439,7 @@ export function Building({ day = false }: { day?: boolean }) {
       glass: new CylinderGeometry(cornerR - 1.3, cornerR - 1.3, 0.8, sides, 1, true, thetaStart),
       dome: roof.kind === 'dome' ? new SphereGeometry(roof.r, 96, 32, 0, Math.PI * 2, 0, roof.phi) : null,
     }
-    const L = venue.oval?.straight
+    const L = venue.oval
     if (L !== undefined) {
       for (const list of [tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails]) for (const g of list) warpGeometry(g, L)
       for (const g of Object.values(shell)) if (g) warpGeometry(g, L)
@@ -471,7 +471,7 @@ export function Building({ day = false }: { day?: boolean }) {
     const a = (i / 24) * Math.PI * 2
     const r = WALL_R - 1.35
     if (!venue.oval) return { key: a, x: r * Math.cos(a), z: r * Math.sin(a) }
-    const p = ovalPoint(venue.oval.straight, (Math.atan2(Math.cos(a), -Math.sin(a)) * 180) / Math.PI, r)
+    const p = ovalPoint(venue.oval, (Math.atan2(Math.cos(a), -Math.sin(a)) * 180) / Math.PI, r)
     return { key: a, x: p.x, z: p.z }
   })
   const { roof } = parts
@@ -570,6 +570,63 @@ export function Building({ day = false }: { day?: boolean }) {
             </mesh>
           ))}
         </>
+      )}
+      {venue.standRoofs?.map((r, i) => {
+        // Losa inclinada: sube hacia la cancha desde `backBottom` hasta `frontBottom`
+        const depth = r.outer - r.inner
+        const length = r.zTo - r.zFrom
+        const tilt = Math.atan2(r.frontBottom - r.backBottom, depth)
+        const masts = Math.max(2, Math.round(length / 8) + 1)
+        return (
+          <group key={`roof${i}`}>
+            <mesh
+              position={[(r.side * (r.inner + r.outer)) / 2, (r.frontBottom + r.backBottom) / 2 + 0.15, (r.zFrom + r.zTo) / 2]}
+              rotation-z={r.side * tilt}
+            >
+              <boxGeometry args={[Math.hypot(depth, r.frontBottom - r.backBottom), 0.3, length]} />
+              <meshStandardMaterial color="#e4e1e6" roughness={0.8} />
+            </mesh>
+            {Array.from({ length: masts }, (_, k) => (
+              <mesh key={k} position={[r.side * (r.outer - 0.3), (r.backBottom + 0.2) / 2, r.zFrom + 0.3 + (k * (length - 0.6)) / (masts - 1)]}>
+                <cylinderGeometry args={[0.25, 0.25, r.backBottom + 0.2, 12]} />
+                <meshStandardMaterial color="#b9b6bf" roughness={0.4} metalness={0.5} />
+              </mesh>
+            ))}
+          </group>
+        )
+      })}
+      {venue.glassBoxes?.map((b, i) => (
+        <group key={`glass${i}`} position={[(b.side * (b.inner + b.outer)) / 2, 0, (b.zFrom + b.zTo) / 2]}>
+          {/* Losa de piso, losa de techo y ventanal */}
+          <mesh position-y={b.bottom - 0.2}>
+            <boxGeometry args={[b.outer - b.inner, 0.4, b.zTo - b.zFrom]} />
+            <meshStandardMaterial color={venue.colors.wall} roughness={0.95} />
+          </mesh>
+          <mesh position-y={b.top + 0.2}>
+            <boxGeometry args={[b.outer - b.inner, 0.4, b.zTo - b.zFrom]} />
+            <meshStandardMaterial color={venue.colors.wall} roughness={0.95} />
+          </mesh>
+          <mesh position-y={(b.bottom + b.top) / 2}>
+            <boxGeometry args={[b.outer - b.inner - 0.1, b.top - b.bottom, b.zTo - b.zFrom - 0.1]} />
+            <meshStandardMaterial color={day ? '#6f8fa8' : '#1c2a3a'} metalness={0.7} roughness={0.15} transparent opacity={0.85} />
+          </mesh>
+        </group>
+      ))}
+      {venue.foh && (
+        <group position={[venue.foh.x, 0, venue.foh.zFrom + venue.foh.depth / 2]}>
+          {/* Carpa de la mesa de sonido: cerrada con tela negra y techo blanco a dos aguas */}
+          <mesh position-y={(venue.foh.height - 1.2) / 2}>
+            <boxGeometry args={[venue.foh.width, venue.foh.height - 1.2, venue.foh.depth]} />
+            <meshStandardMaterial color="#141218" roughness={1} />
+          </mesh>
+          {/* Prisma triangular: base a la altura de la tela y cumbrera a `height` */}
+          <group position-y={venue.foh.height - 1.2 + 0.4} scale={[(venue.foh.width / 2 + 0.2) / 0.866, 0.8, 1]}>
+            <mesh rotation-x={-Math.PI / 2}>
+              <cylinderGeometry args={[1, 1, venue.foh.depth + 0.4, 3, 1]} />
+              <meshStandardMaterial color="#efedf1" roughness={0.8} />
+            </mesh>
+          </group>
+        </group>
       )}
       {parts.open && (
         <>

@@ -9,8 +9,9 @@ Sitio web para ver en 3D cómo se ve el escenario desde un asiento específico d
 - Anfiteatro Quinta Vergara
 - Santander Arena (ex Movistar Arena)
 - Estadio Nacional
+- Estadio Bicentenario de La Florida
 
-Próximamente: Estadio Monumental, Estadio Bicentenario Municipal de La Florida, Teatro Coliseo, Teatro Teletón y Teatro Nescafé de las Artes.
+Próximamente: Estadio Monumental, Teatro Coliseo, Teatro Teletón y Teatro Nescafé de las Artes.
 
 ## Stack
 

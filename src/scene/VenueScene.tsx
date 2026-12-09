@@ -250,12 +250,14 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
 export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, day, onReady }: Props) {
   const { venue } = useVenue()
   const outdoor = venue.roof.kind === 'open'
+  // Medio ancho del recinto: el radio del muro, más el medio ancho del rectángulo en un recinto ovalado
+  const span = venue.wallRadius + (venue.oval?.straightX ?? 0)
   return (
     <Canvas dpr={[1, 2]} gl={{ antialias: true, logarithmicDepthBuffer: true }} camera={{ near: 0.05, far: outdoor ? 450 : 250 }}>
       <color attach="background" args={[day ? (outdoor ? '#8fc3ef' : '#2a2730') : '#07040d']} />
       <fogExp2
         attach="fog"
-        args={[day ? (outdoor ? '#cfe2f3' : '#45414d') : '#0b0614', ((day && outdoor ? 0.003 : 0.012) * 24.6) / venue.wallRadius]}
+        args={[day ? (outdoor ? '#cfe2f3' : '#45414d') : '#0b0614', ((day && outdoor ? 0.003 : 0.012) * 24.6) / span]}
       />
       {day ? (
         outdoor ? (
@@ -275,9 +277,9 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, 
               [-1, 1].map((sz) => (
                 <pointLight
                   key={`${sx}${sz}`}
-                  position={[sx * venue.wallRadius * 0.45, venue.wallHeight + 4, sz * venue.wallRadius * 0.45]}
-                  intensity={14 * venue.wallRadius}
-                  distance={venue.wallRadius * 3}
+                  position={[sx * span * 0.45, venue.wallHeight + 4, sz * span * 0.45]}
+                  intensity={14 * span}
+                  distance={span * 3}
                   decay={1.5}
                   color="#fff6e6"
                 />
@@ -298,9 +300,9 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, 
                 [-1, 1].map((sz) => (
                   <pointLight
                     key={`${sx}${sz}`}
-                    position={[sx * venue.wallRadius * 0.75, venue.wallHeight + 30, sz * venue.wallRadius * 1.1]}
-                    intensity={4 * venue.wallRadius}
-                    distance={venue.wallRadius * 3}
+                    position={[sx * span * 0.75, venue.wallHeight + 30, sz * span * 1.1]}
+                    intensity={4 * span}
+                    distance={span * 3}
                     decay={1}
                     color="#ffe9c9"
                   />

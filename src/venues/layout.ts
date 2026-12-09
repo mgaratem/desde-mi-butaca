@@ -14,11 +14,11 @@ export const rowFloor = (ring: Ring, row: number) => ring.firstRowFloor + (row -
 const zoneOf = (venue: Venue, s: Sector) => (s.label in venue.zones ? s.label : s.label.replace(/ [AB]$/, ''))
 
 /** Ángulo (rad) que ocupa un metro de fila a distancia `r` del centro, o del eje en un recinto ovalado. */
-const perMeter = (venue: Venue, r: number) => (venue.oval ? rad(1 / metersPerDeg(venue.oval.straight, r)) : 1 / r)
+const perMeter = (venue: Venue, r: number) => (venue.oval ? rad(1 / metersPerDeg(venue.oval, r)) : 1 / r)
 
 /** Posición y orientación de un punto de fila a distancia `r` y ángulo `a` (rad). */
 function ringPoint(venue: Venue, a: number, r: number) {
-  const p = venue.oval ? ovalPoint(venue.oval.straight, deg(a), r) : null
+  const p = venue.oval ? ovalPoint(venue.oval, deg(a), r) : null
   const n = p ? rad(p.normal) : a
   return { x: p ? p.x : r * Math.sin(a), z: p ? p.z : -r * Math.cos(a), yaw: Math.atan2(Math.sin(n), -Math.cos(n)) }
 }
@@ -42,7 +42,7 @@ export function vomitoryRows(venue: Venue, ring: Ring, v: Vomitory): [number, nu
  * primera fila del anillo está en `deg`. En un anillo circular es el mismo ángulo.
  */
 export function lineDeg(venue: Venue, ring: Ring, deg: number, r: number) {
-  return venue.oval ? normalDeg(venue.oval.straight, deg, ring.firstRowRadius, r) : deg
+  return venue.oval ? normalDeg(venue.oval, deg, ring.firstRowRadius, r) : deg
 }
 
 export const vomitoryDeg = (venue: Venue, ring: Ring, v: Vomitory, r: number) => lineDeg(venue, ring, v.deg, r)
@@ -138,6 +138,8 @@ export function walkable(venue: Venue, sector: FloorSector, x: number, z: number
   const outline = pistaOutline(venue)
   if ((sector.zFrom !== undefined && z < sector.zFrom + margin) || (sector.zTo !== undefined && z > sector.zTo - margin)) return false
   if ((sector.xFrom !== undefined && x < sector.xFrom + margin) || (sector.xTo !== undefined && x > sector.xTo - margin)) return false
+  const f = venue.foh
+  if (f && Math.abs(x - f.x) < f.width / 2 + margin && z > f.zFrom - margin && z < f.zFrom + f.depth + margin) return false
   return inside([x, z], outline) && edgeDistance([x, z], outline) >= margin && !onStage(venue, x, z, margin + 0.7)
 }
 

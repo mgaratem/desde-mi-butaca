@@ -6,7 +6,10 @@ export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
   return (
     <main className="menu">
       <header>
-        <h1>Desde Mi Butaca</h1>
+        <div className="menu-title">
+          <img className="logo" src="/favicon.svg" alt="" width={64} height={64} />
+          <h1>Desde Mi Butaca</h1>
+        </div>
         <p>¿No sabes cómo se verá el escenario desde tu asiento? Elige el recinto, busca tu fila y míralo en 3D antes de comprar la entrada.</p>
         <Donate />
       </header>
