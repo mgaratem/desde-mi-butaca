@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { MeshReflectorMaterial } from '@react-three/drei'
-import { BackSide, BufferGeometry, Color, Float32BufferAttribute } from 'three'
-import { pistaOutline, ringAisles, rowFloor, rowRadius } from '../venues/layout.ts'
-import type { Exit, Ring, Seat, Venue } from '../venues/types.ts'
+import { BackSide, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import { BOX_STEP_RUN, pistaOutline, ringAisles, ringLastRow, rowFloor, rowRadius, vomitoryRows } from '../venues/layout.ts'
+import type { BoxSector, Exit, Ring, Seat, Venue } from '../venues/types.ts'
 import { prism, ringBlock } from './geometry.ts'
 import { exitSignTexture } from './textures.ts'
 import { useVenue } from './VenueContext.ts'
@@ -11,8 +11,7 @@ const glow = (hex: string, k: number) => new Color(hex).multiplyScalar(k)
 const toRad = (d: number) => (d * Math.PI) / 180
 const polar = (deg: number, r: number) => [r * Math.sin(toRad(deg)), -r * Math.cos(toRad(deg))] as const
 
-const lastRow = (venue: Venue, ring: Ring) =>
-  Math.max(...venue.sectors.flatMap((s) => (s.kind === 'ring' && s.ring === ring.id ? s.rows.map((r) => r.row) : [])))
+const lastRow = ringLastRow
 const frontOf = (ring: Ring) => rowRadius(ring, ring.firstRow) - ring.rowDepth / 2
 const backOf = (venue: Venue, ring: Ring) => rowRadius(ring, lastRow(venue, ring)) + ring.rowDepth / 2
 /** Piso del pasillo que da acceso a la primera fila del anillo. */
@@ -53,18 +52,43 @@ function roofGrid(size: number, y: number, step: number) {
   return g
 }
 
-/** Escalones de un pasillo radial: medio escalón sobre la parte trasera de cada fila. */
-function aisleSteps(venue: Venue, ring: Ring, aisleDeg: number) {
+/**
+ * Escalones de un pasillo radial: medio escalón sobre la parte trasera de cada fila. `offset` desplaza
+ * el pasillo de lado, en metros, a la misma distancia en todas las filas.
+ */
+function aisleSteps(venue: Venue, ring: Ring, centerDeg: number, offset = 0) {
   const steps: BufferGeometry[] = []
   const last = lastRow(venue, ring)
   for (let row = ring.firstRow; row <= last; row++) {
     const r = rowRadius(ring, row)
+    const aisleDeg = centerDeg + (offset / r) * (180 / Math.PI)
     const half = (venue.aisleWidth / 2 / r) * (180 / Math.PI)
     const y = rowFloor(ring, row)
     steps.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, aisleDeg - half, aisleDeg + half, y + 0.01, y))
     if (row < last) steps.push(ringBlock(r, r + ring.rowDepth / 2, aisleDeg - half, aisleDeg + half, y + ring.rowRise / 2, y))
   }
   return steps
+}
+
+/** Tramos del arco `fromDeg`–`toDeg` de una fila que quedan fuera de los pozos de vomitorio. */
+function arcWithoutWells(venue: Venue, ring: Ring, row: number, r: number, fromDeg: number, toDeg: number) {
+  const cuts = (venue.vomitories ?? [])
+    .filter((v) => {
+      if (v.ring !== ring.id) return false
+      const [from, to] = vomitoryRows(venue, ring, v)
+      return row >= from && row <= to
+    })
+    .map((v) => [v.deg - (v.width / 2 / r) * (180 / Math.PI), v.deg + (v.width / 2 / r) * (180 / Math.PI)] as const)
+    .sort((a, b) => a[0] - b[0])
+  const parts: [number, number][] = []
+  let start = fromDeg
+  for (const [c0, c1] of cuts) {
+    if (c1 <= start || c0 >= toDeg) continue
+    if (c0 > start) parts.push([start, c0])
+    start = Math.max(start, c1)
+  }
+  if (start < toDeg) parts.push([start, toDeg])
+  return parts
 }
 
 /** Escalera central del fondo: sube desde la pista hasta la salida bajo la cabina. */
@@ -78,6 +102,58 @@ function centralStair(first: Ring, to: number, height: number) {
     steps.push(ringBlock(r0, to, 180 - a, 180 + a, ((k + 1) * height) / n))
   }
   return steps
+}
+
+/** Caja orientada según la normal `deg`: ancho a lo largo de la cara, fondo hacia afuera. */
+function faceBox(deg: number, d: number, t: number, width: number, depth: number, y0: number, y1: number) {
+  const a = toRad(deg)
+  return new BoxGeometry(width, y1 - y0, depth)
+    .translate(0, (y0 + y1) / 2, 0)
+    .rotateY(Math.PI - a)
+    .translate(d * Math.sin(a) + t * Math.cos(a), 0, -d * Math.cos(a) + t * Math.sin(a))
+}
+
+/**
+ * Palco recto: escalones de acceso desde la cancha, escalón bajo cada fila y pared de media altura
+ * al frente y a los lados.
+ */
+function boxParts(b: BoxSector) {
+  const base: BufferGeometry[] = []
+  const steps: BufferGeometry[] = []
+  const walls: BufferGeometry[] = []
+  const WALL_T = 0.15
+  const wallAt = b.front + b.steps * BOX_STEP_RUN
+  const start = wallAt + WALL_T
+  for (let k = 1; k <= b.steps; k++) {
+    const d0 = b.front + (k - 1) * BOX_STEP_RUN
+    base.push(faceBox(b.deg, (d0 + wallAt) / 2, 0, b.width + 2 * WALL_T, wallAt - d0, 0, (k * b.firstRowFloor) / b.steps))
+  }
+  for (let r = 1; r <= b.rows; r++) {
+    const d0 = start + (r - 1) * b.rowDepth
+    const d1 = r === b.rows ? b.back : d0 + b.rowDepth
+    const floor = b.firstRowFloor + (r - 1) * b.rowRise
+    steps.push(faceBox(b.deg, (d0 + d1) / 2, 0, b.width, d1 - d0, 0, floor))
+    for (const side of [-1, 1]) {
+      walls.push(faceBox(b.deg, (d0 + d1) / 2, side * (b.width / 2 + WALL_T / 2), WALL_T, d1 - d0, 0, floor + 1.0))
+    }
+  }
+  walls.push(faceBox(b.deg, wallAt + WALL_T / 2, 0, b.width + 2 * WALL_T, WALL_T, 0, b.firstRowFloor + 1.0))
+  if (b.ceiling) walls.push(faceBox(b.deg, (wallAt + b.back) / 2, 0, b.width + 2 * WALL_T, b.back - wallAt, b.ceiling - 0.3, b.ceiling))
+  return { base, steps, walls }
+}
+
+/** Muro recto entre dos puntos, con el grosor hacia afuera del centro. */
+function straightWall(from: [number, number], to: [number, number], height: number, thickness: number) {
+  const [x0, z0] = from
+  const [x1, z1] = to
+  const len = Math.hypot(x1 - x0, z1 - z0)
+  let nx = -(z1 - z0) / len
+  let nz = (x1 - x0) / len
+  if (nx * (x0 + x1) + nz * (z0 + z1) < 0) [nx, nz] = [-nx, -nz]
+  return new BoxGeometry(len, height, thickness)
+    .translate(0, height / 2, 0)
+    .rotateY(-Math.atan2(z1 - z0, x1 - x0))
+    .translate((x0 + x1) / 2 + (nx * thickness) / 2, 0, (z0 + z1) / 2 + (nz * thickness) / 2)
 }
 
 function ExitDoor({ exit, sign }: { exit: Exit; sign: ReturnType<typeof exitSignTexture> }) {
@@ -130,7 +206,9 @@ export function Building() {
       for (const arc of ringArcs(seats, venue, ring)) {
         for (let row = ring.firstRow; row <= last; row++) {
           const r = rowRadius(ring, row)
-          tiers.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, arc.fromDeg, arc.toDeg, rowFloor(ring, row)))
+          for (const [a0, a1] of arcWithoutWells(venue, ring, row, r, arc.fromDeg, arc.toDeg)) {
+            tiers.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, a0, a1, rowFloor(ring, row)))
+          }
         }
         const front = frontOf(ring)
         if (i === 0) {
@@ -155,8 +233,68 @@ export function Building() {
         }
       }
     })
+    // Vomitorios: pozo con muros de madera al ras de la grada, baranda metálica, boca oscura del túnel y un pasillo a cada lado
+    const hollow: BufferGeometry[] = []
+    const edges: BufferGeometry[] = []
+    const rails: BufferGeometry[] = []
+    const vomSigns: { deg: number; radius: number; y: number }[] = []
+    for (const v of venue.vomitories ?? []) {
+      const ring = venue.rings.find((r) => r.id === v.ring)!
+      const [from, to] = vomitoryRows(venue, ring, v)
+      const rF = rowRadius(ring, from) - ring.rowDepth / 2
+      const rB = rowRadius(ring, to) + ring.rowDepth / 2
+      const floor = v.at === 'front' ? walkwayOf(ring) : rowFloor(ring, from)
+      const half = (v.width / 2 / rF) * (180 / Math.PI)
+      const t = (0.1 / rF) * (180 / Math.PI)
+      const p = (0.03 / rF) * (180 / Math.PI)
+      hollow.push(ringBlock(rF, rB, v.deg - half, v.deg + half, floor + 0.02, floor - 0.3))
+      // Boca del túnel al fondo del pozo
+      hollow.push(ringBlock(rB - 0.05, rB + 0.25, v.deg - half, v.deg + half, rowFloor(ring, to) + ring.rowRise, floor))
+      for (const side of [-1, 1]) {
+        for (let row = from; row <= to; row++) {
+          const r = rowRadius(ring, row)
+          const y = rowFloor(ring, row)
+          const k = 180 / Math.PI / r
+          const e = v.deg + side * (v.width / 2 + 0.1) * k
+          // Muro lateral al ras de la grada (apenas por encima, para no compartir plano con ella) y
+          // baranda metálica de 1 m encima
+          edges.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, e - 0.1 * k, e + 0.1 * k, y + 0.02, floor))
+          rails.push(ringBlock(r - ring.rowDepth / 2, r + ring.rowDepth / 2, e - 0.03 * k, e + 0.03 * k, y + 1.0, y + 0.95))
+          rails.push(ringBlock(r - 0.03, r + 0.03, e - 0.03 * k, e + 0.03 * k, y + 0.95, y + 0.02))
+        }
+      }
+      if (v.at === 'back') {
+        // Baranda hacia el escenario, sobre el borde del pozo
+        rails.push(ringBlock(rF - 0.03, rF + 0.03, v.deg - half - t, v.deg + half + t, floor + 1.0, floor + 0.95))
+        for (const a of [v.deg - half, v.deg, v.deg + half]) rails.push(ringBlock(rF - 0.03, rF + 0.03, a - p, a + p, floor + 1.0, floor))
+      }
+      vomSigns.push({ deg: v.deg, radius: rB - 0.08, y: Math.min(rowFloor(ring, to) + ring.rowRise, floor + 2.6) - 0.25 })
+      for (const side of [-1, 1]) wood.push(...aisleSteps(venue, ring, v.deg, side * (v.width / 2 + venue.aisleWidth / 2)))
+    }
     for (const { ring, aisles } of ringAisles(venue)) {
-      for (const a of aisles) wood.push(...aisleSteps(venue, venue.rings.find((r) => r.id === ring)!, a))
+      const wells = (venue.vomitories ?? []).filter((v) => v.ring === ring).map((v) => v.deg)
+      for (const a of aisles) {
+        if (wells.some((d) => Math.abs(d - a) < 2)) continue
+        wood.push(...aisleSteps(venue, venue.rings.find((r) => r.id === ring)!, a))
+      }
+    }
+    const palco: BufferGeometry[] = []
+    const dark: BufferGeometry[] = []
+    const concrete: BufferGeometry[] = []
+    for (const sector of venue.sectors) {
+      if (sector.kind !== 'box') continue
+      const { base, steps, walls: w } = boxParts(sector)
+      dark.push(...base)
+      tiers.push(...steps)
+      palco.push(...w)
+    }
+    for (const w of venue.floorWalls ?? []) palco.push(straightWall(w.from, w.to, w.height, w.thickness))
+    for (const st of venue.stairs ?? []) {
+      const half = (st.width / 2 / st.radius) * (180 / Math.PI)
+      for (let k = 1; k <= st.steps; k++) {
+        const r0 = st.radius - (st.steps - k + 1) * st.run
+        concrete.push(ringBlock(r0, st.radius, st.deg - half, st.deg + half, k * st.rise))
+      }
     }
     if (venue.controlBooth) wood.push(...centralStair(rings[0], venue.controlBooth.frontRadius, walkwayOf(rings[1] ?? rings[0])))
 
@@ -171,10 +309,24 @@ export function Building() {
     } else {
       roof = { kind: 'flat', grid: roofGrid(cornerR, venue.roof.height - 0.05, 3), y: venue.roof.height }
     }
-    return { tiers, walls, strips, wood, pista: prism(pistaOutline(venue), 0.03), roof }
+    return { tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof }
   }, [venue, seats, WALL_R, WALL_H, cornerR])
 
+  // Libera las geometrías anteriores al recalcularlas o al desmontar la escena
+  useEffect(
+    () => () => {
+      for (const v of Object.values(parts)) {
+        if (Array.isArray(v)) for (const g of v) if (g instanceof BufferGeometry) g.dispose()
+      }
+      parts.pista.dispose()
+      if (parts.roof.kind === 'dome') parts.roof.ribs.dispose()
+      else parts.roof.grid.dispose()
+    },
+    [parts],
+  )
+
   const sign = useMemo(() => exitSignTexture(), [])
+  useEffect(() => () => sign.dispose(), [sign])
   const booth = venue.controlBooth
   const balconyLights = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2)
   const { roof } = parts
@@ -211,6 +363,21 @@ export function Building() {
       {parts.wood.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial color="#6b4a30" roughness={0.7} />
+        </mesh>
+      ))}
+      {parts.dark.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial color="#141118" roughness={0.6} />
+        </mesh>
+      ))}
+      {parts.concrete.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial color="#5d5862" roughness={0.9} />
+        </mesh>
+      ))}
+      {parts.palco.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial color={venue.colors.palco ?? '#7a3424'} roughness={0.75} />
         </mesh>
       ))}
       {parts.strips.map((g, i) => (
@@ -252,6 +419,30 @@ export function Building() {
           </mesh>
         </group>
       )}
+      {parts.hollow.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshBasicMaterial color="#030205" />
+        </mesh>
+      ))}
+      {parts.edges.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial color="#4a2a1c" roughness={0.7} />
+        </mesh>
+      ))}
+      {parts.rails.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial color="#141118" roughness={0.5} metalness={0.4} />
+        </mesh>
+      ))}
+      {parts.vomSigns.map(({ deg, radius, y }) => {
+        const [x, z] = polar(deg, radius)
+        return (
+          <mesh key={deg + radius} position={[x, y, z]} rotation-y={Math.atan2(-x, -z)}>
+            <planeGeometry args={[0.75, 0.28]} />
+            <meshBasicMaterial map={sign} color={new Color(2.2, 2.2, 2.2)} toneMapped={false} />
+          </mesh>
+        )
+      })}
       {venue.exits.map((e) => (
         <ExitDoor key={e.id} exit={e} sign={sign} />
       ))}

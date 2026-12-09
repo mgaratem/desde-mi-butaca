@@ -1,4 +1,5 @@
-import type { Ring, RingRow, RingSector, Venue } from './types.ts'
+import { BOX_STEP_RUN } from './layout.ts'
+import type { BoxSector, Exit, Ring, RingRow, RingSector, Venue } from './types.ts'
 
 // Teatro Caupolicán, San Diego 850, Santiago.
 // Fuentes:
@@ -8,13 +9,16 @@ import type { Ring, RingRow, RingSector, Venue } from './types.ts'
 // - Planta de 12 lados: plano de arquitectura del primer nivel publicado en Bibliocad.
 // Las entradas se venden por sector, sin fila ni asiento; todas las filas y butacas son estimadas.
 // Medidas supuestas: 0,50 m por asiento, 0,85 m por fila; cada sector ocupa el ángulo que muestra el mapa.
-// Asignación supuesta de palcos: B y C a la izquierda del público, D y E a la derecha.
+// Planta baja según las fotos desde el escenario: alrededor de la cancha octogonal hay palcos de tres
+// filas sobre una plataforma con escalones negros al frente, cerrados por paredes de media altura. En cada esquina del octágono una escalera
+// gris sube desde la cancha a una salida del muro de madera que sostiene la Platea Baja.
+// Asignación supuesta de palcos: B y C a la izquierda del público, D y E a la derecha; el palco frente
+// al escenario no aparece en el mapa de la ticketera.
 
 const rings: Ring[] = [
-  { id: 'palcos', name: 'Palcos', firstRow: 1, firstRowRadius: 10.8, rowDepth: 1.0, firstRowFloor: 0.9, rowRise: 0.4 },
-  { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 12.8, rowDepth: 0.85, firstRowFloor: 2.6, rowRise: 0.55 },
-  { id: 'platea-alta', name: 'Platea Alta', firstRow: 1, firstRowRadius: 22.6, rowDepth: 0.85, firstRowFloor: 10.6, rowRise: 0.7,
-    walkwayFloor: 8.1 },
+  { id: 'platea-baja', name: 'Platea Baja', firstRow: 1, firstRowRadius: 14.4, rowDepth: 0.85, firstRowFloor: 4.4, rowRise: 0.55 },
+  { id: 'platea-alta', name: 'Platea Alta', firstRow: 1, firstRowRadius: 24.0, rowDepth: 0.85, firstRowFloor: 12.4, rowRise: 0.7,
+    walkwayFloor: 9.9 },
 ]
 const PITCH = 0.5
 
@@ -47,13 +51,6 @@ const rightBlocks: Block[] = [
   { ring: 'platea-alta', label: 'Platea Alta', key: '7', detail: 'fondo centro', from: 172, to: 179.5, rows: 10 },
 ]
 
-const palcos: Block[] = [
-  { ring: 'palcos', label: 'Palco E', key: 'e', detail: 'lateral', from: 64, to: 108, rows: 2 },
-  { ring: 'palcos', label: 'Palco D', key: 'd', detail: 'diagonal', from: 116, to: 150, rows: 2 },
-  { ring: 'palcos', label: 'Palco B', key: 'b', detail: 'lateral', from: -108, to: -64, rows: 2 },
-  { ring: 'palcos', label: 'Palco C', key: 'c', detail: 'diagonal', from: -150, to: -116, rows: 2 },
-]
-
 const sector = (b: Block, side: 'der' | 'izq' | ''): RingSector => ({
   kind: 'ring',
   id: side ? `${b.ring}-${side}-${b.key}` : `${b.ring}-${b.key}`,
@@ -67,15 +64,87 @@ const sector = (b: Block, side: 'der' | 'izq' | ''): RingSector => ({
 })
 
 const ringSectors: RingSector[] = [
-  ...palcos.map((b) => sector(b, '')),
   ...rightBlocks.flatMap((b) => [sector(b, 'der'), sector({ ...b, from: -b.to, to: -b.from }, 'izq')]),
 ]
+
+// Octágono regular de la cancha: caras cada 45°, la cara 0° da al escenario.
+const CANCHA = 8.5 // apotema de la cancha
+const WALL = 12.9 // apotema del muro de madera bajo la Platea Baja
+const CHAMFER = 1.3 // recorte del muro en cada esquina, donde está la salida
+const tan = Math.tan(Math.PI / 8)
+const toRad = (d: number) => (d * Math.PI) / 180
+/** Punto a distancia `d` del centro sobre la normal `deg`, desplazado `t` a lo largo de la cara. */
+const facePoint = (deg: number, d: number, t: number): [number, number] => [
+  d * Math.sin(toRad(deg)) + t * Math.cos(toRad(deg)),
+  -d * Math.cos(toRad(deg)) + t * Math.sin(toRad(deg)),
+]
+
+const octagon = Array.from({ length: 8 }, (_, k): [number, number] => {
+  const r = CANCHA / Math.cos(Math.PI / 8)
+  const a = toRad(22.5 + 45 * k)
+  return [r * Math.sin(a), -r * Math.cos(a)]
+})
+
+const box = (label: string, id: string, detail: string, deg: number): BoxSector => ({
+  kind: 'box',
+  id,
+  label,
+  detail,
+  deg,
+  front: CANCHA,
+  back: WALL,
+  width: 2 * (CANCHA + 3 * BOX_STEP_RUN) * tan - 2.8,
+  steps: 3,
+  ceiling: 4.4,
+  rows: 3,
+  rowDepth: 0.9,
+  firstRowFloor: 0.9,
+  rowRise: 0.3,
+  estimated: true,
+})
+
+const boxes: BoxSector[] = [
+  box('Palco B', 'palco-b', 'izquierda, lateral', -90),
+  box('Palco C', 'palco-c', 'izquierda, diagonal', -135),
+  box('Palco central', 'palco-central', 'frente al escenario', 180),
+  box('Palco D', 'palco-d', 'derecha, diagonal', 135),
+  box('Palco E', 'palco-e', 'derecha, lateral', 90),
+]
+
+// Muro de madera en las siete caras sin escenario, recortado en las esquinas
+const half = WALL * tan
+const faces = [45, 90, 135, 180, 225, 270, 315]
+const floorWalls: NonNullable<Venue['floorWalls']> = faces.flatMap((deg, i) => {
+  const from = i === 0 ? -half : -half + CHAMFER
+  const to = i === faces.length - 1 ? half : half - CHAMFER
+  const wall = { from: facePoint(deg, WALL, from), to: facePoint(deg, WALL, to), height: 4.4, thickness: 1.3 }
+  if (i === faces.length - 1) return [wall]
+  const corner = { from: facePoint(deg, WALL, half - CHAMFER), to: facePoint(deg + 45, WALL, -half + CHAMFER), height: 4.4, thickness: 1.3 }
+  return [wall, corner]
+})
+
+// Salida y escalera en cada esquina recortada: el centro del recorte queda en la bisectriz de la esquina
+const cornerRadius = WALL / Math.cos(Math.PI / 8) - CHAMFER * Math.cos((67.5 * Math.PI) / 180)
+const corners = [67.5, 112.5, 157.5, -157.5, -112.5, -67.5]
+const sideName = (deg: number) => (deg > 0 ? 'der' : 'izq')
+const cornerExits: Exit[] = corners.map((deg) => ({
+  id: `esquina-${sideName(deg)}-${Math.abs(deg)}`,
+  deg,
+  radius: cornerRadius,
+  floorY: 1.8,
+  width: 1.8,
+  height: 2.1,
+}))
+// Desde la esquina de la cancha hasta la puerta, a la altura del fondo de los palcos
+const cornerStart = CANCHA / Math.cos(Math.PI / 8) + 0.2
+const stairs = corners.map((deg) => ({ deg, radius: cornerRadius, width: 2.2, steps: 6, rise: 0.3, run: (cornerRadius - cornerStart) / 6 }))
 
 export const caupolican: Venue = {
   id: 'teatro-caupolican',
   name: 'Teatro Caupolicán',
   zones: {
     Cancha: '#ff9a1f',
+    'Palco central': '#ff3b4f',
     'Palco B': '#ff3b4f',
     'Palco C': '#ff3b4f',
     'Palco D': '#ff3b4f',
@@ -89,40 +158,49 @@ export const caupolican: Venue = {
   rings,
   // Cancha octogonal frente al escenario
   pista: {
-    radius: 9,
-    frontZ: -7.5,
-    firstRowZ: -6.5,
+    radius: CANCHA,
+    frontZ: -CANCHA,
+    firstRowZ: -CANCHA + 1,
     rowDepth: 1.5,
     centerAisle: 0,
-    outline: [[-6, -7.5], [6, -7.5], [9, -4.5], [9, 4.5], [6, 7.5], [-6, 7.5], [-9, 4.5], [-9, -4.5]],
+    outline: octagon,
   },
-  wallRadius: 31.2,
+  wallRadius: 33.0,
   wallSides: 12,
-  wallHeight: 20,
-  roof: { kind: 'flat', height: 22.5 },
+  wallHeight: 22,
+  roof: { kind: 'flat', height: 24.5 },
   // Las fotos desde las plateas miran hacia la cancha, bajo el nivel del escenario
   focusHeight: 0,
   colors: { tier: '#3a1c22', wall: '#5e2a2e', band: '#7a3b36' },
-  // Salidas según las fotos de la sala: puertas a nivel de cancha en el muro bajo la Platea Baja,
-  // accesos bajo la Platea Alta desde el pasillo entre plateas y puertas del pasillo superior.
+  // Puertas según las fotos de la sala: en las esquinas de la cancha (sobre las escaleras entre palcos),
+  // en las caras junto al escenario y en el pasillo superior.
   exits: [
-    { id: 'cancha-izq-escenario', deg: -56, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
-    { id: 'cancha-der-escenario', deg: 56, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
-    { id: 'cancha-izq-fondo', deg: -158, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
-    { id: 'cancha-der-fondo', deg: 158, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
-    { id: 'cancha-izq-centro', deg: -170, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
-    { id: 'cancha-der-centro', deg: 170, radius: 12.37, floorY: 0, width: 2.0, height: 2.2 },
-    { id: 'pasillo-izq-lateral', deg: -75, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
-    { id: 'pasillo-der-lateral', deg: 75, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
-    { id: 'pasillo-izq-diagonal', deg: -118, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
-    { id: 'pasillo-der-diagonal', deg: 118, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
-    { id: 'pasillo-izq-fondo', deg: -160, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
-    { id: 'pasillo-der-fondo', deg: 160, radius: 22.17, floorY: 8.1, width: 1.8, height: 1.95 },
-    { id: 'superior-izq-fondo', deg: -150, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
-    { id: 'superior-izq-lateral', deg: -90, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
-    { id: 'superior-der-lateral', deg: 90, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
-    { id: 'superior-der-fondo', deg: 150, radius: 31.2, floorY: 17.6, width: 1.8, height: 2.3 },
+    ...cornerExits,
+    { id: 'cancha-izq-escenario', deg: -45, radius: WALL, floorY: 0, width: 2.0, height: 2.4 },
+    { id: 'cancha-der-escenario', deg: 45, radius: WALL, floorY: 0, width: 2.0, height: 2.4 },
+    { id: 'superior-izq-fondo', deg: -150, radius: 33.0, floorY: 19.4, width: 1.8, height: 2.3 },
+    { id: 'superior-izq-lateral', deg: -90, radius: 33.0, floorY: 19.4, width: 1.8, height: 2.3 },
+    { id: 'superior-der-lateral', deg: 90, radius: 33.0, floorY: 19.4, width: 1.8, height: 2.3 },
+    { id: 'superior-der-fondo', deg: 150, radius: 33.0, floorY: 19.4, width: 1.8, height: 2.3 },
   ],
-  stage: { frontZ: -7.6, backZ: -16, frontWidth: 15, backWidth: 13, height: 1.5 },
-  sectors: [{ kind: 'floor', id: 'cancha', label: 'Cancha', spacing: 1.5, estimated: true }, ...ringSectors],
+  // Vomitorios según el tour 360 del teatro: en Platea Baja el pozo ocupa las filas de arriba y el
+  // túnel pasa bajo el pasillo; en Platea Alta ocupa las primeras filas y sale al pasillo entre plateas.
+  // En ambos casos hay una escalera a cada lado del pozo. Ubicación angular según las muescas del mapa.
+  vomitories: [
+    { ring: 'platea-baja', deg: 180, width: 2.4, rows: 4, at: 'back' },
+    { ring: 'platea-baja', deg: 127, width: 2.4, rows: 4, at: 'back' },
+    { ring: 'platea-baja', deg: -127, width: 2.4, rows: 4, at: 'back' },
+    { ring: 'platea-baja', deg: 106, width: 2.4, rows: 4, at: 'back' },
+    { ring: 'platea-baja', deg: -106, width: 2.4, rows: 4, at: 'back' },
+    { ring: 'platea-alta', deg: 75, width: 2.4, rows: 3, at: 'front' },
+    { ring: 'platea-alta', deg: -75, width: 2.4, rows: 3, at: 'front' },
+    { ring: 'platea-alta', deg: 118, width: 2.4, rows: 3, at: 'front' },
+    { ring: 'platea-alta', deg: -118, width: 2.4, rows: 3, at: 'front' },
+    { ring: 'platea-alta', deg: 160, width: 2.4, rows: 3, at: 'front' },
+    { ring: 'platea-alta', deg: -160, width: 2.4, rows: 3, at: 'front' },
+  ],
+  floorWalls,
+  stairs,
+  stage: { frontZ: -CANCHA - 0.1, backZ: -17, frontWidth: 14, backWidth: 12, height: 1.5 },
+  sectors: [{ kind: 'floor', id: 'cancha', label: 'Cancha', spacing: 1.5, estimated: true }, ...boxes, ...ringSectors],
 }

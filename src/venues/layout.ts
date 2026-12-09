@@ -1,4 +1,7 @@
-import type { Ring, RingSector, Seat, Sector, Venue } from './types.ts'
+import type { Ring, RingSector, Seat, Sector, Venue, Vomitory } from './types.ts'
+
+/** Fondo de cada escalón frente a un palco recto. */
+export const BOX_STEP_RUN = 0.45
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 const deg = (r: number) => (r * 180) / Math.PI
@@ -8,6 +11,28 @@ export const rowFloor = (ring: Ring, row: number) => ring.firstRowFloor + (row -
 
 /** Zona de color del sector: su nombre, o el nombre sin el sufijo de lado ("Super VIP A" → "Super VIP"). */
 const zoneOf = (venue: Venue, s: Sector) => (s.label in venue.zones ? s.label : s.label.replace(/ [AB]$/, ''))
+
+/** Última fila de un anillo. */
+export const ringLastRow = (venue: Venue, ring: Ring) =>
+  Math.max(...venue.sectors.flatMap((s) => (s.kind === 'ring' && s.ring === ring.id ? s.rows.map((r) => r.row) : [])))
+
+/** Primera y última fila que ocupa el pozo de un vomitorio. */
+export function vomitoryRows(venue: Venue, ring: Ring, v: Vomitory): [number, number] {
+  if (v.at === 'front') return [ring.firstRow, ring.firstRow + v.rows - 1]
+  const last = ringLastRow(venue, ring)
+  return [last - v.rows + 1, last]
+}
+
+/** true si la butaca cae en el pozo de un vomitorio o en los pasillos que lo flanquean. */
+function inVomitory(venue: Venue, ring: Ring, row: number, a: number, radius: number) {
+  return (venue.vomitories ?? []).some((v) => {
+    if (v.ring !== ring.id) return false
+    const off = Math.abs(Math.atan2(Math.sin(a - rad(v.deg)), Math.cos(a - rad(v.deg)))) * radius
+    const [from, to] = vomitoryRows(venue, ring, v)
+    const reach = row >= from && row <= to ? 0 : v.width / 2
+    return off >= reach - venue.seatPitch / 2 && off < v.width / 2 + venue.aisleWidth + venue.seatPitch / 2
+  })
+}
 
 /** Contorno de la pista en (x, z). */
 export function pistaOutline(venue: Venue): [number, number][] {
@@ -112,15 +137,18 @@ export function layoutSeats(venue: Venue): Seat[] {
       for (const { row, seats: n } of s.rows) {
         const radius = rowRadius(ring, row)
         const floorY = rowFloor(ring, row)
+        let number = 0
         for (let j = 0; j < n; j++) {
           const a = center + ((n - 1) / 2 - j) * (pitch / radius)
+          if (inVomitory(venue, ring, row, a, radius)) continue
+          number++
           seats.push({
-            id: `${s.id}/${row}/${j + 1}`,
+            id: `${s.id}/${row}/${number}`,
             sectorId: s.id,
             label: s.label,
             zone: zoneOf(venue, s),
             row,
-            number: j + 1,
+            number,
             standing: false,
             yaw: Math.atan2(Math.sin(a), -Math.cos(a)),
             x: radius * Math.sin(a),
@@ -153,6 +181,34 @@ export function layoutSeats(venue: Venue): Seat[] {
             floorY: 0,
             z: firstRowZ + (row - 1) * rowDepth,
             estimated: sector.estimated || !!estimated,
+          })
+        }
+      }
+    }
+    if (sector.kind === 'box') {
+      // Filas paralelas a la cara; fila 1 junto a la cancha. Como en los anillos, el asiento 1
+      // queda hacia el ángulo mayor.
+      const a = rad(sector.deg)
+      const u = [Math.sin(a), -Math.cos(a)]
+      const v = [Math.cos(a), Math.sin(a)]
+      const n = Math.floor((sector.width - 0.2) / pitch)
+      for (let r = 1; r <= sector.rows; r++) {
+        const d = sector.front + sector.steps * BOX_STEP_RUN + 0.15 + (r - 0.5) * sector.rowDepth
+        for (let j = 1; j <= n; j++) {
+          const t = ((n + 1) / 2 - j) * pitch
+          seats.push({
+            id: `${sector.id}/${r}/${j}`,
+            sectorId: sector.id,
+            label: sector.label,
+            zone: zoneOf(venue, sector),
+            row: r,
+            number: j,
+            standing: false,
+            yaw: Math.PI - a,
+            x: d * u[0] + t * v[0],
+            floorY: sector.firstRowFloor + (r - 1) * sector.rowRise,
+            z: d * u[1] + t * v[1],
+            estimated: sector.estimated,
           })
         }
       }

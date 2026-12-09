@@ -49,7 +49,34 @@ export interface FloorSector {
   estimated: boolean
 }
 
-export type Sector = RingSector | PistaSector | FloorSector
+/**
+ * Palco recto frente a una cara de la cancha: filas paralelas a la cara, sobre escalones,
+ * cerrado al frente y a los lados por una pared de media altura.
+ */
+export interface BoxSector {
+  kind: 'box'
+  id: string
+  label: string
+  detail?: string
+  /** Dirección (grados) de la normal de la cara, desde el centro hacia afuera. */
+  deg: number
+  /** Distancia del centro a la pared frontal del palco. */
+  front: number
+  /** Distancia del centro al fondo del palco. */
+  back: number
+  width: number
+  /** Escalones al frente, desde la cancha hasta el piso del palco (`firstRowFloor`). */
+  steps: number
+  /** Altura del techo del palco (la cara inferior de la platea de arriba). */
+  ceiling?: number
+  rows: number
+  rowDepth: number
+  firstRowFloor: number
+  rowRise: number
+  estimated: boolean
+}
+
+export type Sector = RingSector | PistaSector | FloorSector | BoxSector
 
 export interface Ring {
   id: string
@@ -72,6 +99,14 @@ export interface Exit {
   floorY: number
   width: number
   height: number
+}
+
+export interface Vomitory {
+  ring: string
+  deg: number
+  width: number
+  rows: number
+  at: 'front' | 'back'
 }
 
 export interface Venue {
@@ -105,10 +140,20 @@ export interface Venue {
   roof: { kind: 'dome'; top: number } | { kind: 'flat'; height: number }
   /** Altura sobre el escenario del punto al que mira la cámara desde una butaca; por defecto 2,5 m. */
   focusHeight?: number
-  colors: { tier: string; wall: string; band: string }
+  colors: { tier: string; wall: string; band: string; palco?: string }
   /** Cabina de control sobre la salida de emergencia del fondo. */
   controlBooth?: { deg: number; width: number; frontRadius: number; height: number }
   exits: Exit[]
+  /**
+   * Vomitorios: pozo de ancho `width` centrado en `deg` que ocupa `rows` filas del anillo, contadas
+   * desde la primera (`at: 'front'`) o desde la última (`at: 'back'`). Un pasillo con escalones
+   * flanquea el pozo a cada lado en toda la altura del anillo.
+   */
+  vomitories?: Vomitory[]
+  /** Muros rectos a nivel de cancha, de `from` a `to` en (x, z); el grosor crece hacia afuera. */
+  floorWalls?: { from: [number, number]; to: [number, number]; height: number; thickness: number }[]
+  /** Escaleras radiales que suben hasta `radius` en `steps` escalones. */
+  stairs?: { deg: number; radius: number; width: number; steps: number; rise: number; run: number }[]
   stage: {
     frontZ: number
     backZ: number
