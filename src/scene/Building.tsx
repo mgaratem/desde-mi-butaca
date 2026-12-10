@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { MeshReflectorMaterial } from '@react-three/drei'
-import { BackSide, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
+import { BackSide, BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, SphereGeometry } from 'three'
 import { BOX_STEP_RUN, lineDeg, pistaOutline, ringAisles, ringLastRow, rowFloor, rowRadius, vomitoryDeg, vomitoryRows } from '../venues/layout.ts'
 import { metersPerDeg, ovalDeg, ovalPoint, warpGeometry } from '../venues/oval.ts'
 import type { BoxSector, Exit, OpenAir, Ring, Seat, Venue } from '../venues/types.ts'
@@ -289,6 +289,7 @@ export function Building({ day = false }: { day?: boolean }) {
     const walls: BufferGeometry[] = []
     const strips: BufferGeometry[] = []
     const wood: BufferGeometry[] = []
+    const mesh: BufferGeometry[] = []
     const rings = [...venue.rings].sort((a, b) => a.firstRowRadius - b.firstRowRadius)
 
     rings.forEach((ring, i) => {
@@ -329,6 +330,12 @@ export function Building({ day = false }: { day?: boolean }) {
         if (next?.overhang && backArc) {
           // Muro detrás de la última fila, hasta la losa del anillo siguiente
           walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, next.overhang.soffit))
+        } else if (next?.meshRailing && backArc) {
+          // Muro hasta el pasillo del anillo siguiente y, encima, malla metálica con pasamanos de madera
+          const top = walkwayOf(next) + 0.95
+          walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, walkwayOf(next)))
+          mesh.push(ringBlock(back + 0.08, back + 0.12, backArc.fromDeg, backArc.toDeg, top, walkwayOf(next)))
+          wood.push(ringBlock(back - 0.03, back + 0.23, backArc.fromDeg, backArc.toDeg, top + 0.07, top))
         } else if (next && backArc) {
           // Muro claro con pasamanos de madera detrás de la última fila
           const top = walkwayOf(next) + 0.95
@@ -441,12 +448,12 @@ export function Building({ day = false }: { day?: boolean }) {
     }
     const L = venue.oval
     if (L !== undefined) {
-      for (const list of [tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails]) for (const g of list) warpGeometry(g, L)
+      for (const list of [tiers, walls, strips, wood, mesh, palco, dark, concrete, hollow, edges, rails]) for (const g of list) warpGeometry(g, L)
       for (const g of Object.values(shell)) if (g) warpGeometry(g, L)
       if (roof.kind === 'dome') warpGeometry(roof.ribs, L)
     }
     shell.floor.rotateX(Math.PI / 2)
-    return { tiers, walls, strips, wood, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof, open, shell }
+    return { tiers, walls, strips, wood, mesh, palco, dark, concrete, hollow, edges, rails, vomSigns, pista: prism(pistaOutline(venue), 0.03), roof, open, shell }
   }, [venue, seats, WALL_R, WALL_H, cornerR, sides, thetaStart])
 
   // Libera las geometrías anteriores al recalcularlas o al desmontar la escena
@@ -504,6 +511,11 @@ export function Building({ day = false }: { day?: boolean }) {
       {parts.walls.map((g, i) => (
         <mesh key={i} geometry={g}>
           <meshStandardMaterial color="#6f6878" roughness={0.8} />
+        </mesh>
+      ))}
+      {parts.mesh.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial color="#b9b6bf" roughness={0.5} metalness={0.5} transparent opacity={0.35} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}
       {parts.wood.map((g, i) => (

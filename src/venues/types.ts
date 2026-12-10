@@ -147,6 +147,8 @@ export interface Ring {
   walkwayFloor?: number
   /** Gradas de hormigón que sirven de asiento corrido, sin butacas. */
   bench?: boolean
+  /** Baranda de malla metálica con pasamanos en el borde del pasillo frente a la primera fila. */
+  meshRailing?: boolean
   /**
    * Voladizo sobre las últimas filas del anillo anterior: el pasillo de acceso es una losa con borde
    * en `edge` (distancia al centro) y cara inferior a la altura `soffit`, que es también la base de

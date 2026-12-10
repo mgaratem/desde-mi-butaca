@@ -8,6 +8,7 @@ import type { Ring, RingRow, RingSector, Venue } from './types.ts'
 // - Medidas y alturas: modelo 3D público del anfiteatro:
 //   escenario, caja escénica, muro del fondo, techo anular y pendientes de platea y galería.
 // - Fotos del recinto: la galería son gradas corridas de hormigón, sin butacas, con pasillos marcados en blanco.
+//   El borde del pasillo de la galería sobre la platea es una baranda de malla metálica con pasamanos.
 // Medidas supuestas: 0,75 m por fila en palcos y platea (el modelo da 0,53 m para las 53 filas, menos de
 // lo que ocupa una butaca), 0,50 m por asiento; la galería empieza donde termina la platea y conserva
 // el muro del fondo del modelo. La galería no se numera: gradas de 0,80 m y posiciones estimadas cada 0,50 m.
@@ -24,7 +25,7 @@ const rings: Ring[] = [
     rowRise: 0.0625 },
   // Galería: 8,1 m en el borde delantero y 21,1 m junto al muro del fondo
   { id: 'galeria-baja', name: 'Galería baja', firstRow: 1, firstRowRadius: 66.4, rowDepth: 0.8, firstRowFloor: 8.25, rowRise: 0.286,
-    walkwayFloor: 8.1, bench: true },
+    walkwayFloor: 8.1, bench: true, meshRailing: true },
   { id: 'galeria-alta', name: 'Galería alta', firstRow: 1, firstRowRadius: 82.8, rowDepth: 0.8, firstRowFloor: 14.1, rowRise: 0.286,
     walkwayFloor: 13.75, bench: true },
 ]
