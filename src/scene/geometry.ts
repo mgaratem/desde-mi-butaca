@@ -4,19 +4,25 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // Las figuras 2D se dibujan en (x, -z) del mundo y se extruyen hacia arriba.
 const toWorld = (g: BufferGeometry) => g.rotateX(-Math.PI / 2)
 
+/** Ancho de cada segmento de arco: 48 segmentos por cada 180°. */
+const SEGMENT_DEG = 180 / 48
+
 /** Bloque con planta de sector de anillo, desde el piso hasta `height`. Ángulos como en venues/types.ts. */
-export function ringBlock(rIn: number, rOut: number, fromDeg: number, toDeg: number, height: number, bottom = 0) {
+export function ringBlock(rIn: number, rOut: number, fromDeg: number, toDeg: number, height: number, bottom = 0): BufferGeometry {
+  // En tramos de un segmento: la triangulación de un arco largo une vértices lejanos, y al deformar
+  // el anillo a un óvalo (warpGeometry) esos triángulos cortan en recta a través de las curvas
+  const pieces = Math.ceil(Math.abs(toDeg - fromDeg) / SEGMENT_DEG - 1e-9)
+  if (pieces > 1) {
+    const step = (toDeg - fromDeg) / pieces
+    return mergeGeometries(Array.from({ length: pieces }, (_, k) => ringBlock(rIn, rOut, fromDeg + k * step, fromDeg + (k + 1) * step, height, bottom)))
+  }
   // Ángulo del mundo θ → ángulo de la figura φ = 90° − θ
   const a0 = ((90 - toDeg) * Math.PI) / 180
   const a1 = ((90 - fromDeg) * Math.PI) / 180
   const s = new Shape()
   s.absarc(0, 0, rOut, a0, a1, false)
   s.absarc(0, 0, rIn, a1, a0, true)
-  // Segmentos según el ancho del arco, con la densidad de un arco de 180°: en arcos angostos (pasillos)
-  // 48 segmentos fijos generan triángulos de área nula y normales de largo cero, que dan NaN en el
-  // sombreado y el bloom extiende a toda la imagen
-  const curveSegments = Math.min(48, Math.max(1, Math.ceil((Math.abs(toDeg - fromDeg) * 48) / 180)))
-  const g = new ExtrudeGeometry(s, { depth: height - bottom, bevelEnabled: false, curveSegments })
+  const g = new ExtrudeGeometry(s, { depth: height - bottom, bevelEnabled: false, curveSegments: 1 })
   return toWorld(g).translate(0, bottom, 0)
 }
 

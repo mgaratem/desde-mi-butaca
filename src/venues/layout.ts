@@ -140,6 +140,7 @@ export function walkable(venue: Venue, sector: FloorSector, x: number, z: number
   if ((sector.xFrom !== undefined && x < sector.xFrom + margin) || (sector.xTo !== undefined && x > sector.xTo - margin)) return false
   const f = venue.foh
   if (f && Math.abs(x - f.x) < f.width / 2 + margin && z > f.zFrom - margin && z < f.zFrom + f.depth + margin) return false
+  if (venue.towers?.some((t) => Math.abs(x - t.x) < t.width / 2 + margin && Math.abs(z - t.z) < t.depth / 2 + margin)) return false
   return inside([x, z], outline) && edgeDistance([x, z], outline) >= margin && !onStage(venue, x, z, margin + 0.7)
 }
 

@@ -628,6 +628,54 @@ export function Building({ day = false }: { day?: boolean }) {
           </group>
         </group>
       )}
+      {venue.towers?.map((t, i) => {
+        const levels = Math.floor(t.height / 2)
+        return (
+          <group key={`tower${i}`} position={[t.x, 0, t.z]}>
+            {/* Andamio: cuatro pies, travesaños cada 2 m y caseta cerrada arriba */}
+            {[-1, 1].flatMap((sx) =>
+              [-1, 1].map((sz) => (
+                <mesh key={`${sx}${sz}`} position={[sx * 1.45, (t.height - 2) / 2, sz * 1.45]}>
+                  <boxGeometry args={[0.1, t.height - 2, 0.1]} />
+                  <meshStandardMaterial color="#9a97a0" roughness={0.5} metalness={0.5} />
+                </mesh>
+              )),
+            )}
+            {Array.from({ length: levels }, (_, k) => (
+              <group key={k} position-y={(k + 1) * 2 - 0.05}>
+                {[-1, 1].map((s) => (
+                  <mesh key={`x${s}`} position-z={s * 1.45}>
+                    <boxGeometry args={[3, 0.08, 0.08]} />
+                    <meshStandardMaterial color="#9a97a0" roughness={0.5} metalness={0.5} />
+                  </mesh>
+                ))}
+                {[-1, 1].map((s) => (
+                  <mesh key={`z${s}`} position-x={s * 1.45}>
+                    <boxGeometry args={[0.08, 0.08, 3]} />
+                    <meshStandardMaterial color="#9a97a0" roughness={0.5} metalness={0.5} />
+                  </mesh>
+                ))}
+              </group>
+            ))}
+            <mesh position-y={t.height - 1}>
+              <boxGeometry args={[3.1, 2, 3.1]} />
+              <meshStandardMaterial color="#141218" roughness={1} />
+            </mesh>
+            {/* Valla de 1,1 m alrededor del área */}
+            {[
+              [0, t.depth / 2, t.width, 0.06],
+              [0, -t.depth / 2, t.width, 0.06],
+              [t.width / 2, 0, 0.06, t.depth],
+              [-t.width / 2, 0, 0.06, t.depth],
+            ].map(([fx, fz, w, d], k) => (
+              <mesh key={`v${k}`} position={[fx, 0.55, fz]}>
+                <boxGeometry args={[w, 1.1, d]} />
+                <meshStandardMaterial color="#8d8794" roughness={0.6} />
+              </mesh>
+            ))}
+          </group>
+        )
+      })}
       {parts.open && (
         <>
           {parts.open.concrete.map((g, i) => (

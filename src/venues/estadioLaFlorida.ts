@@ -323,6 +323,9 @@ export const estadioLaFlorida: Venue = {
       buildingTop: 16,
     },
   ],
+  // Torres en los espacios sin butacas de Golden a cada lado de la carpa (columnas 53–72 y 131–150, filas
+  // J a S). Alto estimado.
+  towers: [-1, 1].map((side) => ({ x: side * 18.3, z: GOLDEN_Z + 12 * ROW, width: 6, depth: 6.5, height: 12 })),
   // Carpa de la mesa de sonido: 9 × 10,2 m del selector, desde la fila L de Golden. Alto estimado.
   foh: { x: (-21 - X0) / UNITS, zFrom: GOLDEN_Z + 9.5 * ROW, width: 9, depth: 10.2, height: 5 },
   overview: { pos: [0, 95, 140], look: [0, 0, -5] },

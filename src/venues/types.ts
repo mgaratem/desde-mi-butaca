@@ -234,6 +234,8 @@ export interface Venue {
   glassBoxes?: { side: 1 | -1; inner: number; outer: number; zFrom: number; zTo: number; bottom: number; top: number; buildingTop: number }[]
   /** Carpa de la mesa de sonido sobre la cancha: centrada en `x`, desde `zFrom` hacia el fondo. */
   foh?: { x: number; zFrom: number; width: number; depth: number; height: number }
+  /** Torres de andamio sobre la cancha, de 3 × 3 m, dentro de un área vallada de `width` × `depth` centrada en (x, z). */
+  towers?: { x: number; z: number; width: number; depth: number; height: number }[]
   openAir?: OpenAir
   /** Vista general fija, para recintos donde no sirve la proporcional al muro. */
   overview?: { pos: [number, number, number]; look: [number, number, number] }
