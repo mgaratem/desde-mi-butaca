@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://desdemibutaca.vercel.app/sitemap.xml
+Sitemap: https://desdemibutaca.macagarate.cl/sitemap.xml
