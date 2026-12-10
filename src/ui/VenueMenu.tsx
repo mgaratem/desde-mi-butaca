@@ -38,6 +38,8 @@ export function VenueMenu({ onPick }: { onPick: (id: string) => void }) {
         Simulación referencial: las medidas, alturas y posiciones de los asientos son estimadas y pueden no coincidir
         con el recinto real. Este sitio no tiene relación con los recintos, las ticketeras ni las productoras de los
         eventos, ni con ninguna otra empresa; los nombres de recintos y sectores se usan solo para identificarlos.
+        Los nombres y la distribución de los sectores corresponden a conciertos ya realizados en cada recinto y pueden
+        variar de un concierto a otro.
       </p>
       <Footer />
     </main>

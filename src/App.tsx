@@ -169,7 +169,7 @@ function App() {
             </p>
             {entry.note && <p className="note">{entry.note}</p>}
             <button className="link" onClick={leave}>
-              ← Cambiar lugar
+              ← Cambiar recinto
             </button>
           </header>
           <Donate />
