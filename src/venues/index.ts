@@ -115,4 +115,5 @@ export const upcoming: Pick<VenueEntry, 'name' | 'kind'>[] = [
   { name: 'Teatro Coliseo', kind: 'Teatro' },
   { name: 'Teatro Teletón', kind: 'Teatro' },
   { name: 'Teatro Nescafé de las Artes', kind: 'Teatro' },
+  { name: 'Teatro Municipal de Viña del Mar', kind: 'Teatro' },
 ]

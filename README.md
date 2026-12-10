@@ -11,7 +11,7 @@ Sitio web para ver en 3D cómo se ve el escenario desde un asiento específico d
 - Estadio Nacional
 - Estadio Bicentenario de La Florida
 
-Próximamente: Estadio Monumental, Teatro Coliseo, Teatro Teletón y Teatro Nescafé de las Artes.
+Próximamente: Estadio Monumental, Teatro Coliseo, Teatro Teletón, Teatro Nescafé de las Artes y Teatro Municipal de Viña del Mar.
 
 ## Stack
 
