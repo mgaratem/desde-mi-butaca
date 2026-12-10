@@ -330,7 +330,9 @@ export function Building({ day = false }: { day?: boolean }) {
         if (next?.overhang && backArc) {
           // Muro detrás de la última fila, hasta la losa del anillo siguiente
           walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, next.overhang.soffit))
-        } else if (next?.meshRailing && backArc) {
+        } else if (next?.frontBarrier === 'none') {
+          // Gradas continuas hasta el anillo siguiente
+        } else if (next?.frontBarrier === 'mesh' && backArc) {
           // Muro hasta el pasillo del anillo siguiente y, encima, malla metálica con pasamanos de madera
           const top = walkwayOf(next) + 0.95
           walls.push(ringBlock(back, back + 0.2, backArc.fromDeg, backArc.toDeg, walkwayOf(next)))
