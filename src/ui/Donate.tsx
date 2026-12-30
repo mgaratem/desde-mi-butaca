@@ -14,7 +14,7 @@ export function Donate() {
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <>
-      <button className="donate" onClick={() => dialog.current?.showModal()}>
+      <button className="donate tip-below tip-end" data-tip="Elige cómo hacer un aporte" onClick={() => dialog.current?.showModal()}>
         {heart}
         Apoya este proyecto
       </button>

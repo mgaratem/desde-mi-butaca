@@ -168,7 +168,7 @@ function App() {
               {entry.name} · {entry.location}
             </p>
             {entry.note && <p className="note">{entry.note}</p>}
-            <button className="link" onClick={leave}>
+            <button className="link tip-below" data-tip="Vuelve a la lista de recintos" onClick={leave}>
               ← Cambiar recinto
             </button>
           </header>
@@ -184,7 +184,7 @@ function App() {
                 <span className="touch-only">Usa los menús o toca un asiento. Arrastra para girar y pellizca para acercarte.</span>
               </p>
               <SeatPicker selected={selected} onSelect={select} />
-              <button className="link" onClick={resetView}>
+              <button className="link" data-tip="Vuelve a la vista inicial y quita el asiento elegido" onClick={resetView}>
                 Restablecer vista
               </button>
             </>

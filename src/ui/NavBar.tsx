@@ -80,37 +80,41 @@ export function NavBar(p: Props) {
   }, [menu])
 
   const current = p.layouts?.find((l) => l.id === p.layoutId) ?? p.layouts?.[0]
-  const item = (key: string, label: string, ic: ReactNode, onClick: () => void, opts: { active?: boolean; disabled?: boolean; title?: string } = {}) => (
+  const item = (key: string, label: string, hint: string, ic: ReactNode, onClick: () => void, opts: { active?: boolean; disabled?: boolean } = {}) => (
     <button
       key={key}
       className={opts.active ? 'nav-item active' : 'nav-item'}
       onClick={onClick}
       disabled={opts.disabled}
-      title={opts.title}
+      aria-label={label}
+      aria-describedby={`nav-hint-${key}`}
       aria-pressed={opts.active}
     >
       {ic}
-      <span className="nav-label">{label}</span>
+      <span className="nav-label">
+        {label}
+        <span className="nav-hint" id={`nav-hint-${key}`}>
+          {hint}
+        </span>
+      </span>
     </button>
   )
 
   return (
     <nav className="navbar" ref={ref} aria-label="Vistas y opciones">
-      {item('seat', 'Mi asiento', ICONS.seat, p.onSeat, {
+      {item('seat', 'Mi asiento', p.hasSeat ? 'Mira el escenario desde el asiento elegido' : 'Elige un asiento primero', ICONS.seat, p.onSeat, {
         active: p.view === 'seat' && !p.walking,
         disabled: !p.hasSeat,
-        title: p.hasSeat ? undefined : 'Elige un asiento primero',
       })}
-      {item('overview', 'Vista general', ICONS.overview, p.onOverview, { active: p.view === 'overview' })}
-      {item('walk', 'Caminar', ICONS.walk, p.onWalk, {
+      {item('overview', 'Vista general', 'Mira el recinto completo desde afuera', ICONS.overview, p.onOverview, { active: p.view === 'overview' })}
+      {item('walk', 'Caminar', p.canWalk ? 'Baja a la cancha y camina' : 'Disponible con cancha de pie', ICONS.walk, p.onWalk, {
         active: p.walking,
         disabled: !p.canWalk,
-        title: p.canWalk ? 'Bajar a la cancha y caminar' : 'Disponible con cancha de pie',
       })}
       <hr className="nav-sep" />
       {p.layouts && current && (
-        <div className="nav-menu">
-          {item('layout', 'Cancha', ICONS.layout, () => setMenu((m) => !m), { active: menu, title: current.label })}
+        <div className={menu ? 'nav-menu open' : 'nav-menu'}>
+          {item('layout', 'Cancha', `Cambia la configuración. Actual: ${current.label}`, ICONS.layout, () => setMenu((m) => !m), { active: menu })}
           {menu && (
             <ul role="menu">
               {p.layouts.map((l) => (
@@ -133,8 +137,8 @@ export function NavBar(p: Props) {
         </div>
       )}
       {p.roofed
-        ? item('day', 'Luces', ICONS.bulb, p.onDay, { active: p.day, title: p.day ? 'Apagar luces de la sala' : 'Encender luces de la sala' })
-        : item('day', p.day ? 'Noche' : 'Día', p.day ? ICONS.moon : ICONS.sun, p.onDay)}
+        ? item('day', 'Luces', p.day ? 'Apaga las luces de la sala' : 'Enciende las luces de la sala', ICONS.bulb, p.onDay, { active: p.day })
+        : item('day', p.day ? 'Noche' : 'Día', p.day ? 'Mira el recinto de noche' : 'Mira el recinto de día', p.day ? ICONS.moon : ICONS.sun, p.onDay)}
     </nav>
   )
 }

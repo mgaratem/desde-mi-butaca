@@ -331,8 +331,12 @@ button.link {
 }
 
 .nav-item:disabled {
-  opacity: 0.3;
+  opacity: 1;
   cursor: default;
+}
+
+.nav-item:disabled svg {
+  opacity: 0.3;
 }
 
 /* Etiqueta que aparece a la izquierda del botón al pasar el mouse o enfocarlo */
@@ -359,13 +363,59 @@ button.link {
   transform: translate(0, -50%);
 }
 
+/* Qué hace el botón, bajo su nombre */
+.nav-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
 .nav-menu {
   position: relative;
 }
 
 /* El menú abierto reemplaza a la etiqueta de su botón */
-.nav-item.active .nav-label {
+.nav-menu.open .nav-label {
   display: none;
+}
+
+/* Tooltip de los botones con texto: arriba del botón, o abajo con .tip-below */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--text);
+  background: rgba(18, 10, 32, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+[data-tip].tip-below::after {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+[data-tip].tip-end::after {
+  right: 0;
+  left: auto;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  opacity: 1;
 }
 
 .nav-menu ul {
@@ -442,8 +492,17 @@ button.link {
     transform: none;
   }
 
-  .nav-item.active .nav-label {
+  .nav-item:disabled .nav-label {
+    opacity: 0.3;
+  }
+
+  .nav-menu.open .nav-label {
     display: block;
+  }
+
+  .nav-hint,
+  [data-tip]::after {
+    display: none;
   }
 }
 
