@@ -31,3 +31,7 @@ npm run dev
 ```bash
 npm run build
 ```
+
+## Licencia
+
+© 2026 Macarena Gárate. Todos los derechos reservados. El código se publica para consulta; usarlo requiere autorización escrita de la autora. Ver [LICENSE](LICENSE).
