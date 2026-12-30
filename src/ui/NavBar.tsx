@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { CrowdMode } from '../venues/crowd.ts'
 
 interface Props {
   view: 'overview' | 'seat'
@@ -9,6 +10,8 @@ interface Props {
   walking: boolean
   layouts?: { id: string; label: string }[]
   layoutId: string | null
+  /** Público mostrado; sin definir, el recinto no tiene la opción. */
+  crowd?: CrowdMode
   day: boolean
   /** Recinto techado: el botón enciende las luces de la sala en vez de cambiar a día. */
   roofed: boolean
@@ -16,6 +19,7 @@ interface Props {
   onOverview: () => void
   onWalk: () => void
   onLayout: (id: string) => void
+  onCrowd: (mode: CrowdMode) => void
   onDay: () => void
 }
 
@@ -50,6 +54,12 @@ const ICONS = {
       <path d="M8 4v4h8V4M3 12h18" />
     </>,
   ),
+  crowd: icon(
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20v-1.5A5.5 5.5 0 0 1 8.5 13h1a5.5 5.5 0 0 1 5.5 5.5V20M15.5 5.2a3 3 0 0 1 0 5.6M17.5 13.4a5.5 5.5 0 0 1 3.5 5.1V20" />
+    </>,
+  ),
   moon: icon(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />),
   sun: icon(
     <>
@@ -64,16 +74,22 @@ const ICONS = {
   ),
 }
 
+const CROWD: { id: CrowdMode; label: string }[] = [
+  { id: 'off', label: 'Sin público' },
+  { id: 'people', label: 'Con público' },
+  { id: 'phones', label: 'Con celulares en alto' },
+]
+
 /** Barra vertical en el borde derecho con las vistas y opciones del recinto. */
 export function NavBar(p: Props) {
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<'layout' | 'crowd' | null>(null)
   const ref = useRef<HTMLElement>(null)
 
-  // El menú de cancha se cierra al tocar fuera de la barra
+  // El menú abierto se cierra al tocar fuera de la barra
   useEffect(() => {
     if (!menu) return
     const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setMenu(false)
+      if (!ref.current?.contains(e.target as Node)) setMenu(null)
     }
     window.addEventListener('pointerdown', close)
     return () => window.removeEventListener('pointerdown', close)
@@ -100,6 +116,40 @@ export function NavBar(p: Props) {
     </button>
   )
 
+  // Botón que abre un menú con opciones excluyentes
+  const options = <T extends string>(
+    key: 'layout' | 'crowd',
+    label: string,
+    hint: string,
+    ic: ReactNode,
+    list: { id: T; label: string }[],
+    currentId: T,
+    onPick: (id: T) => void,
+  ) => (
+    <div className={menu === key ? 'nav-menu open' : 'nav-menu'}>
+      {item(key, label, hint, ic, () => setMenu((m) => (m === key ? null : key)), { active: menu === key })}
+      {menu === key && (
+        <ul role="menu">
+          {list.map((l) => (
+            <li key={l.id}>
+              <button
+                role="menuitemradio"
+                aria-checked={l.id === currentId}
+                className={l.id === currentId ? 'checked' : undefined}
+                onClick={() => {
+                  setMenu(null)
+                  if (l.id !== currentId) onPick(l.id)
+                }}
+              >
+                {l.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+
   return (
     <nav className="navbar" ref={ref} aria-label="Vistas y opciones">
       {item('seat', 'Mi asiento', p.hasSeat ? 'Mira el escenario desde el asiento elegido' : 'Elige un asiento primero', ICONS.seat, p.onSeat, {
@@ -112,30 +162,10 @@ export function NavBar(p: Props) {
         disabled: !p.canWalk,
       })}
       <hr className="nav-sep" />
-      {p.layouts && current && (
-        <div className={menu ? 'nav-menu open' : 'nav-menu'}>
-          {item('layout', 'Cancha', `Cambia la configuración. Actual: ${current.label}`, ICONS.layout, () => setMenu((m) => !m), { active: menu })}
-          {menu && (
-            <ul role="menu">
-              {p.layouts.map((l) => (
-                <li key={l.id}>
-                  <button
-                    role="menuitemradio"
-                    aria-checked={l.id === current.id}
-                    className={l.id === current.id ? 'checked' : undefined}
-                    onClick={() => {
-                      setMenu(false)
-                      if (l.id !== current.id) p.onLayout(l.id)
-                    }}
-                  >
-                    {l.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {p.layouts &&
+        current &&
+        options('layout', 'Cancha', `Cambia la configuración. Actual: ${current.label}`, ICONS.layout, p.layouts, current.id, p.onLayout)}
+      {p.crowd && options('crowd', 'Público', 'Mira cuánto tapa la gente que tienes adelante', ICONS.crowd, CROWD, p.crowd, p.onCrowd)}
       {p.roofed
         ? item('day', 'Luces', p.day ? 'Apaga las luces de la sala' : 'Enciende las luces de la sala', ICONS.bulb, p.onDay, { active: p.day })
         : item('day', p.day ? 'Noche' : 'Día', p.day ? 'Mira el recinto de noche' : 'Mira el recinto de día', p.day ? ICONS.moon : ICONS.sun, p.onDay)}

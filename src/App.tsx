@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Seat } from './venues/types.ts'
 import { venues, withLayout } from './venues/index.ts'
+import type { CrowdMode } from './venues/crowd.ts'
 import { VenueScene } from './scene/VenueScene.tsx'
 import { Donate } from './ui/Donate.tsx'
 import { NavBar } from './ui/NavBar.tsx'
@@ -17,7 +18,9 @@ const seatName = (s: Seat) =>
       ? `${s.label} · Grada ${s.row} · Posición ${s.number}`
       : `${s.label} · Fila ${s.rowLabel ?? s.row} · Asiento ${s.number}`
 
-// Link directo: ?lugar=<id>&cancha=<id>&luz=dia&sector=<id>&fila=<n>&asiento=<n>
+// Link directo: ?lugar=<id>&cancha=<id>&luz=dia&publico=<gente|celulares>&sector=<id>&fila=<n>&asiento=<n>
+const CROWD_PARAM = { gente: 'people', celulares: 'phones' } as const
+
 function readUrl() {
   const q = new URLSearchParams(location.search)
   const entry = venues.find((v) => v.id === q.get('lugar'))
@@ -26,14 +29,16 @@ function readUrl() {
     (entry ? withLayout(entry, layoutId) : null)?.seats.find(
       (s) => s.sectorId === q.get('sector') && s.row === Number(q.get('fila')) && s.number === Number(q.get('asiento')),
     ) ?? null
-  return { venueId: entry?.id ?? null, layoutId, day: q.get('luz') === 'dia', seat }
+  const crowd: CrowdMode = (entry?.crowd && CROWD_PARAM[q.get('publico') as keyof typeof CROWD_PARAM]) || 'off'
+  return { venueId: entry?.id ?? null, layoutId, day: q.get('luz') === 'dia', crowd, seat }
 }
 
-function writeUrl(venueId: string | null, layoutId: string | null, day: boolean, seat: Seat | null) {
+function writeUrl(venueId: string | null, layoutId: string | null, day: boolean, crowd: CrowdMode, seat: Seat | null) {
   const q = new URLSearchParams()
   if (venueId) q.set('lugar', venueId)
   if (venueId && layoutId) q.set('cancha', layoutId)
   if (venueId && day) q.set('luz', 'dia')
+  if (venueId && crowd !== 'off') q.set('publico', crowd === 'phones' ? 'celulares' : 'gente')
   if (seat) {
     q.set('sector', seat.sectorId)
     q.set('fila', String(seat.row))
@@ -59,6 +64,9 @@ function updateHead(venueId: string | null, seat: Seat | null) {
 
 const initial = readUrl()
 
+/** Estaturas para elegir, en centímetros. */
+const HEIGHTS = Array.from({ length: 81 }, (_, i) => 130 + i)
+
 function App() {
   const [venueId, setVenueId] = useState<string | null>(initial.venueId)
   const [selected, setSelected] = useState<Seat | null>(initial.seat)
@@ -67,13 +75,15 @@ function App() {
   const [reset, setReset] = useState(0)
   const [layoutId, setLayoutId] = useState<string | null>(initial.layoutId)
   const [day, setDay] = useState(initial.day)
+  const [crowd, setCrowd] = useState<CrowdMode>(initial.crowd)
+  const [heightCm, setHeightCm] = useState(170)
   // Escena que ya dibujó sus primeros cuadros; mientras no coincida con la actual se muestra la pantalla de carga
   const [readyKey, setReadyKey] = useState<string | null>(null)
 
   useEffect(() => {
-    writeUrl(venueId, layoutId, day, selected)
+    writeUrl(venueId, layoutId, day, crowd, selected)
     updateHead(venueId, selected)
-  }, [venueId, layoutId, day, selected])
+  }, [venueId, layoutId, day, crowd, selected])
 
   const select = (seat: Seat) => {
     setSelected(seat)
@@ -84,6 +94,7 @@ function App() {
   const leave = () => {
     setVenueId(null)
     setLayoutId(null)
+    setCrowd('off')
     setSelected(null)
     setHovered(null)
     setView('overview')
@@ -152,6 +163,8 @@ function App() {
           onSelect={select}
           reset={reset}
           day={day}
+          crowd={crowd}
+          height={heightCm / 100}
           onReady={() => setReadyKey(sceneKey)}
         />
         <div className={readyKey === sceneKey ? 'loading done' : 'loading'} aria-hidden={readyKey === sceneKey}>
@@ -176,6 +189,21 @@ function App() {
         </div>
 
         <section className="panel info">
+          <div className="info-row">
+            {crowd !== 'off' && <p className="warn">Público simulado</p>}
+            {view === 'seat' && (
+              <label className="height">
+                Tu estatura
+                <select value={heightCm} onChange={(e) => setHeightCm(Number(e.target.value))}>
+                  {HEIGHTS.map((cm) => (
+                    <option key={cm} value={cm}>
+                      {(cm / 100).toFixed(2).replace('.', ',')} m
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           {view === 'overview' ? (
             <>
               <p className="seat">{hovered ? seatName(hovered) : 'Elige un asiento'}</p>
@@ -223,12 +251,14 @@ function App() {
           walking={walking}
           layouts={base.layouts}
           layoutId={layoutId}
+          crowd={entry.crowd ? crowd : undefined}
           day={day}
           roofed={roofed}
           onSeat={() => setView('seat')}
           onOverview={() => setView('overview')}
           onWalk={walk}
           onLayout={pickLayout}
+          onCrowd={setCrowd}
           onDay={() => setDay((d) => !d)}
         />
 

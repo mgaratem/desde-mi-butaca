@@ -5,20 +5,20 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { walkable } from '../venues/layout.ts'
 import type { OpenAir, Seat, Venue } from '../venues/types.ts'
+import type { CrowdMode } from '../venues/crowd.ts'
 import { Building } from './Building.tsx'
+import { Crowd } from './Crowd.tsx'
 import { Seats } from './Seats.tsx'
 import { Stage } from './Stage.tsx'
 import { useVenue } from './VenueContext.ts'
 import { walkInput } from './walk.ts'
 
-// Altura de los ojos sobre el piso: persona sentada o de pie
-const EYE_SEATED = 1.15
-// Sentado en la grada: la grada es el asiento
-const EYE_BENCH = 0.8
-const EYE_STANDING = 1.6
-
-function eyeOf(seat: Seat) {
-  return new Vector3(seat.x, seat.floorY + (seat.standing ? EYE_STANDING : seat.bench ? EYE_BENCH : EYE_SEATED), seat.z)
+/** Altura de los ojos sobre el piso de una persona de estatura `height`: de pie, con zapatos, o sentada. */
+function eyeHeight(seat: Seat, height: number) {
+  if (seat.standing) return height - 0.1
+  const k = height / 1.7
+  // En la grada, la grada es el asiento; en la butaca, el asiento está a 0,45 m
+  return seat.bench ? 0.8 * k : 0.45 + 0.7 * k
 }
 
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>
@@ -96,8 +96,8 @@ function useWalkKeys(active: boolean) {
 }
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
-function seatPose(venue: Venue, seat: Seat): Pose {
-  return { pos: eyeOf(seat), look: stageFocus(venue, seat), fov: 60 }
+function seatPose(venue: Venue, seat: Seat, height: number): Pose {
+  return { pos: new Vector3(seat.x, seat.floorY + eyeHeight(seat, height), seat.z), look: stageFocus(venue, seat), fov: 60 }
 }
 
 /** Ajusta los controles al modo: órbita libre en la vista general, mirar alrededor desde el asiento. */
@@ -147,7 +147,7 @@ function keepAboveStageHouse(pos: Vector3, o: OpenAir) {
 }
 
 /** Cámara con transición suave entre la vista general y los ojos del espectador. */
-function CameraRig({ mode, seat, reset }: { mode: 'overview' | 'seat'; seat: Seat | null; reset: number }) {
+function CameraRig({ mode, seat, height, reset }: { mode: 'overview' | 'seat'; seat: Seat | null; height: number; reset: number }) {
   const get = useThree((s) => s.get)
   const { venue } = useVenue()
   const aspect = useThree((s) => s.size.width / s.size.height)
@@ -176,12 +176,26 @@ function CameraRig({ mode, seat, reset }: { mode: 'overview' | 'seat'; seat: Sea
     }
     const dir = c.target.clone().sub(camera.position).normalize()
     const from: Pose = { pos: camera.position.clone(), look: camera.position.clone().addScaledVector(dir, 20), fov: camera.fov }
-    const to = mode === 'seat' && seat ? seatPose(venue, seat) : OVERVIEW
+    const to = mode === 'seat' && seat ? seatPose(venue, seat, height) : OVERVIEW
     anim.current = { from, to, t: 0 }
     current.current = mode
     applyMode(c, 'moving')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [get, mode, seat, reset])
+
+  // Otra estatura sube o baja los ojos en el lugar, sin mover a la persona
+  const lastHeight = useRef(height)
+  useLayoutEffect(() => {
+    const from = lastHeight.current
+    lastHeight.current = height
+    if (from === height || mode !== 'seat' || !seat) return
+    const dy = eyeHeight(seat, height) - eyeHeight(seat, from)
+    if (anim.current) anim.current.to.pos.y += dy
+    else {
+      get().camera.position.y += dy
+      controls.current!.target.y += dy
+    }
+  }, [get, mode, seat, height])
 
   useFrame(({ camera }, dt) => {
     const a = anim.current
@@ -234,6 +248,9 @@ interface Props {
   reset: number
   /** De día al aire libre; en un recinto techado, con las luces de la sala encendidas. */
   day: boolean
+  crowd: CrowdMode
+  /** Estatura de quien mira, en metros. */
+  height: number
   /** Se llama cuando la escena ya dibujó sus primeros cuadros, con los shaders compilados. */
   onReady: () => void
 }
@@ -247,7 +264,7 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
   return null
 }
 
-export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, day, onReady }: Props) {
+export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, day, crowd, height, onReady }: Props) {
   const { venue } = useVenue()
   const outdoor = venue.roof.kind === 'open'
   // Medio ancho del recinto: el radio del muro, más el medio ancho del rectángulo en un recinto ovalado
@@ -339,7 +356,9 @@ export function VenueScene({ selected, hovered, view, onHover, onSelect, reset, 
         onSelect={onSelect}
       />
 
-      <CameraRig mode={view} seat={selected} reset={reset} />
+      {crowd !== 'off' && <Crowd phones={crowd === 'phones'} />}
+
+      <CameraRig mode={view} seat={selected} height={height} reset={reset} />
 
       <EffectComposer>
         <Bloom mipmapBlur intensity={day ? 0.5 : 1.1} luminanceThreshold={day ? 0.95 : 0.75} luminanceSmoothing={0.2} />
