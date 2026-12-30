@@ -7,7 +7,7 @@ import { useVenue } from './VenueContext.ts'
 
 const chair = chairGeometry()
 // Marca en el piso para las posiciones de pie
-const spot = new CylinderGeometry(0.28, 0.28, 0.04, 20).translate(0, 0.03, 0)
+const spot = new CylinderGeometry(0.28, 0.28, 0.04, 10).translate(0, 0.03, 0)
 // Marca sobre la grada de hormigón para cada posición estimada
 const mark = new BoxGeometry(0.4, 0.03, 0.3).translate(0, 0.015, 0.1)
 const SELECTED = new Color('#ffffff').multiplyScalar(3)

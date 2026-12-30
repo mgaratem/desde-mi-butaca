@@ -1,10 +1,9 @@
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, SphereGeometry, Vector3 } from 'three'
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, OctahedronGeometry, SphereGeometry, Vector3 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { SEAT_HEIGHT } from '../venues/crowd.ts'
 
 /** Estatura de las figuras; cada persona se escala desde ella. */
 export const BASE_HEIGHT = 1.7
-/** Altura del asiento de una butaca: las figuras sentadas se escalan desde ahí. */
-export const SEAT_HEIGHT = 0.45
 /** Distancia de la cadera al suelo en la figura de pie. */
 const HIP = 0.86
 
@@ -76,6 +75,15 @@ export function personGeometry(seated: boolean, phone: boolean, detailed: boolea
     }
   }
   return mergeGeometries(parts)
+}
+
+/** Silueta de 16 triángulos para la gente lejana: cuerpo y cabeza. */
+export function farGeometry(seated: boolean) {
+  const bottom = seated ? SEAT_HEIGHT : 0
+  const top = 1.46 + (seated ? SEAT_HEIGHT + 0.03 - HIP : 0)
+  const body = new CylinderGeometry(0.21, 0.17, top - bottom, 4, 1, true).rotateY(Math.PI / 4).scale(1.2, 1, 0.8)
+  const head = new OctahedronGeometry(0.13, 0).scale(0.85, 1, 0.95)
+  return mergeGeometries([paint(body.translate(0, (top + bottom) / 2, 0), CLOTHES), paint(head.translate(0, top + 0.11, 0), HAIR)])
 }
 
 /** Celular vertical sobre las manos de la figura con los brazos en alto, con la pantalla hacia atrás (+z). */

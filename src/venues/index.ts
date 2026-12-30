@@ -18,8 +18,6 @@ export interface VenueEntry {
   note?: string
   venue: Venue
   seats: Seat[]
-  /** Permite mostrar el recinto con público. */
-  crowd?: boolean
   /**
    * Configuraciones de la cancha que el recinto alterna según el evento; la primera es `venue`.
    * `id` es el valor de `?cancha=` en la URL; `note`, si está, reemplaza la nota del recinto.
@@ -97,7 +95,6 @@ export const venues: VenueEntry[] = [
     {
       kind: 'Estadio',
       location: 'Enrique Olivares 1003, La Florida',
-      crowd: true,
       note: 'Cancha, Pacífico y Andes numerados; Tribuna Central sin numerar: posiciones estimadas.',
     },
     [

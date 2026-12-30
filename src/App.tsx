@@ -29,7 +29,7 @@ function readUrl() {
     (entry ? withLayout(entry, layoutId) : null)?.seats.find(
       (s) => s.sectorId === q.get('sector') && s.row === Number(q.get('fila')) && s.number === Number(q.get('asiento')),
     ) ?? null
-  const crowd: CrowdMode = (entry?.crowd && CROWD_PARAM[q.get('publico') as keyof typeof CROWD_PARAM]) || 'off'
+  const crowd: CrowdMode = (entry && CROWD_PARAM[q.get('publico') as keyof typeof CROWD_PARAM]) || 'off'
   return { venueId: entry?.id ?? null, layoutId, day: q.get('luz') === 'dia', crowd, seat }
 }
 
@@ -94,7 +94,6 @@ function App() {
   const leave = () => {
     setVenueId(null)
     setLayoutId(null)
-    setCrowd('off')
     setSelected(null)
     setHovered(null)
     setView('overview')
@@ -251,7 +250,7 @@ function App() {
           walking={walking}
           layouts={base.layouts}
           layoutId={layoutId}
-          crowd={entry.crowd ? crowd : undefined}
+          crowd={crowd}
           day={day}
           roofed={roofed}
           onSeat={() => setView('seat')}

@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Color, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, Vector3, type Material } from 'three'
-import { crowdOf, type Person } from '../venues/crowd.ts'
-import { BASE_HEIGHT, personGeometry, phoneGeometry, SEAT_HEIGHT } from './people.ts'
+import { Color, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera, Vector3, type Material } from 'three'
+import { crowdOf, SEAT_HEIGHT, type Person } from '../venues/crowd.ts'
+import { BASE_HEIGHT, farGeometry, personGeometry, phoneGeometry } from './people.ts'
 import { useVenue } from './VenueContext.ts'
 
 /** Distancia a la cámara, en metros, hasta la que las personas se dibujan con brazos y piernas. */
 const NEAR = 12
-/** Movimiento de la cámara que obliga a repartir de nuevo las figuras cercanas y lejanas. */
-const REFRESH = 1.5
+/** Máximo de figuras con brazos y piernas: el resto de las cercanas pasa al detalle medio. */
+const NEAR_MAX = 1500
+/** Distancia hasta la que las siluetas levantan el brazo; más allá se ve solo el celular. */
+const MID = 40
+// La gente se reparte de nuevo cuando la cámara se mueve o gira más que esto. El movimiento crece con la
+// distancia a la persona más cercana, y `MARGIN` cubre lo que alcanza a entrar en pantalla entre repartos.
+const REFRESH_MOVE = 1.5
+const REFRESH_TURN = (10 * Math.PI) / 180
+const MARGIN = (18 * Math.PI) / 180
 /** Radio alrededor de la cámara sin gente: es el lugar de quien mira. */
 const SELF_RADIUS = 0.42
 
@@ -49,54 +56,85 @@ function matricesOf(people: Person[]) {
   return out
 }
 
-/** Mallas del público: por postura, figuras lejanas y cercanas con los brazos abajo o el celular en alto. */
+/** Mallas del público por postura: figuras cercanas y medias, con los brazos abajo o el celular en alto, y lejanas. */
 function buildParts(people: Person[], phones: boolean) {
   const body = crowdMaterial(new MeshLambertMaterial({ vertexColors: true }), true)
   const screen = crowdMaterial(new MeshBasicMaterial({ color: '#b4c8f0' }), false)
-  const mesh = (geometry: ReturnType<typeof personGeometry>, material: Material, count: number, colored: boolean) => {
-    const m = new InstancedMesh(geometry, material, Math.max(1, count))
+  const mesh = (geometry: ReturnType<typeof personGeometry>, material: Material, capacity: number, colored: boolean) => {
+    const m = new InstancedMesh(geometry, material, Math.max(1, capacity))
     m.count = 0
     m.frustumCulled = false
-    if (colored) m.setColorAt(0, CLOTHES[0])
+    m.instanceMatrix.setUsage(DynamicDrawUsage)
+    if (colored) {
+      m.setColorAt(0, CLOTHES[0])
+      m.instanceColor!.setUsage(DynamicDrawUsage)
+    }
     return m
   }
   const groups = [false, true].map((seated) => {
     const total = people.filter((p) => p.seated === seated).length
     const raised = phones ? people.filter((p) => p.seated === seated && p.phone).length : 0
+    const pose = (phone: boolean, count: number) => ({
+      near: mesh(personGeometry(seated, phone, true), body, Math.min(count, NEAR_MAX), true),
+      mid: mesh(personGeometry(seated, phone, false), body, count, true),
+    })
     return {
-      // [lejos, cerca] para los brazos abajo y para el celular en alto
-      down: [false, true].map((detailed) => mesh(personGeometry(seated, false, detailed), body, total - raised, true)),
-      up: [false, true].map((detailed) => mesh(personGeometry(seated, true, detailed), body, raised, true)),
+      down: pose(false, total - raised),
+      up: pose(true, raised),
+      far: mesh(farGeometry(seated), body, total, true),
       phone: mesh(phoneGeometry(seated), screen, raised, false),
     }
   })
-  return { phones, groups, meshes: groups.flatMap((g) => [...g.down, ...g.up, g.phone]), materials: [body, screen] }
+  const meshes = groups.flatMap((g) => [g.down.near, g.down.mid, g.up.near, g.up.mid, g.far, g.phone])
+  return { phones, groups, meshes, materials: [body, screen] }
 }
 
-/** Reparte a la gente entre las mallas cercanas y lejanas según su distancia a la cámara. */
-function distribute(parts: ReturnType<typeof buildParts>, people: Person[], matrices: Float32Array, at: Vector3) {
-  const { x, y, z } = at
+/** Ángulo entre el centro de la pantalla y su esquina. */
+function screenAngle(camera: PerspectiveCamera) {
+  return Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.hypot(1, camera.aspect))
+}
+
+/**
+ * Reparte entre las mallas, según su distancia, a la gente que está en pantalla o cerca de la cámara.
+ * Devuelve la distancia a la persona más cercana.
+ */
+function distribute(parts: ReturnType<typeof buildParts>, people: Person[], matrices: Float32Array, at: Vector3, dir: Vector3, angle: number) {
+  const minCos = Math.cos(Math.min(Math.PI, angle + MARGIN))
   for (const m of parts.meshes) m.count = 0
   const add = (m: InstancedMesh, i: number, color?: Color) => {
     const k = m.count++
     const to = m.instanceMatrix.array
     for (let j = 0; j < 16; j++) to[k * 16 + j] = matrices[i * 16 + j]
-    if (color) m.setColorAt(k, color)
+    if (color) color.toArray(m.instanceColor!.array, k * 3)
   }
+  let nearest = Infinity
   people.forEach((p, i) => {
-    const near = (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 < NEAR * NEAR ? 1 : 0
+    const dx = p.x - at.x, dy = p.y - at.y, dz = p.z - at.z
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    if (d < nearest) nearest = d
+    if (d > NEAR && dx * dir.x + dy * dir.y + dz * dir.z < minCos * d) return
     const g = parts.groups[p.seated ? 1 : 0]
     const raised = parts.phones && p.phone
-    add((raised ? g.up : g.down)[near], i, CLOTHES[Math.floor(p.tint * CLOTHES.length)])
+    const pose = raised ? g.up : g.down
+    const near = d < NEAR && pose.near.count < pose.near.instanceMatrix.count
+    add(near ? pose.near : d < MID ? pose.mid : g.far, i, CLOTHES[Math.floor(p.tint * CLOTHES.length)])
     if (raised) add(g.phone, i)
   })
+  // Sube a la GPU solo la parte ocupada de cada malla
   for (const m of parts.meshes) {
-    m.instanceMatrix.needsUpdate = true
-    if (m.instanceColor) m.instanceColor.needsUpdate = true
+    m.visible = m.count > 0
+    if (!m.visible) continue
+    for (const attribute of [m.instanceMatrix, m.instanceColor]) {
+      if (!attribute) continue
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, m.count * attribute.itemSize)
+      attribute.needsUpdate = true
+    }
   }
+  return nearest
 }
 
-/** Público del recinto: cerca de la cámara, figuras completas; lejos, siluetas simples. */
+/** Público del recinto: cerca de la cámara, figuras completas; lejos, siluetas cada vez más simples. */
 export function Crowd({ phones }: { phones: boolean }) {
   const { venue, seats } = useVenue()
   const people = useMemo(() => crowdOf(venue, seats), [venue, seats])
@@ -115,11 +153,21 @@ export function Crowd({ phones }: { phones: boolean }) {
     [parts],
   )
 
-  const last = useRef<{ parts: typeof parts; at: Vector3 } | null>(null)
+  const last = useRef<{ parts: typeof parts; at: Vector3; dir: Vector3; angle: number; reach: number } | null>(null)
+  const dir = useRef(new Vector3())
   useFrame(({ camera }) => {
-    if (last.current?.parts === parts && last.current.at.distanceTo(camera.position) < REFRESH) return
-    last.current = { parts, at: camera.position.clone() }
-    distribute(parts, people, matrices, camera.position)
+    const angle = screenAngle(camera as PerspectiveCamera)
+    camera.getWorldDirection(dir.current)
+    const l = last.current
+    if (
+      l?.parts === parts &&
+      l.at.distanceTo(camera.position) < l.reach &&
+      l.dir.angleTo(dir.current) < REFRESH_TURN &&
+      Math.abs(l.angle - angle) < 0.02
+    )
+      return
+    const nearest = distribute(parts, people, matrices, camera.position, dir.current, angle)
+    last.current = { parts, at: camera.position.clone(), dir: dir.current.clone(), angle, reach: Math.max(REFRESH_MOVE, nearest * 0.1) }
   })
 
   return (
@@ -132,7 +180,7 @@ export function Crowd({ phones }: { phones: boolean }) {
   )
 }
 
-/** Artista de 1,70 m a 2 m del borde del escenario: referencia de cuánto tapa el público. */
+/** Artista de 1,70 m a 2 m del borde del escenario, o en el medio de un escenario al centro: referencia de cuánto tapa el público. */
 function Performer() {
   const { stage } = useVenue().venue
   const mesh = useMemo(() => {
@@ -146,5 +194,6 @@ function Performer() {
     m.frustumCulled = false
     return m
   }, [])
-  return <primitive object={mesh} position={[0, stage.height, stage.frontZ - 2]} rotation-y={Math.PI} />
+  const z = stage.center ? (stage.frontZ + stage.backZ) / 2 : stage.frontZ - 2
+  return <primitive object={mesh} position={[0, stage.height, z]} rotation-y={Math.PI} />
 }

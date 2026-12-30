@@ -10,8 +10,7 @@ interface Props {
   walking: boolean
   layouts?: { id: string; label: string }[]
   layoutId: string | null
-  /** Público mostrado; sin definir, el recinto no tiene la opción. */
-  crowd?: CrowdMode
+  crowd: CrowdMode
   day: boolean
   /** Recinto techado: el botón enciende las luces de la sala en vez de cambiar a día. */
   roofed: boolean
@@ -165,7 +164,7 @@ export function NavBar(p: Props) {
       {p.layouts &&
         current &&
         options('layout', 'Cancha', `Cambia la configuración. Actual: ${current.label}`, ICONS.layout, p.layouts, current.id, p.onLayout)}
-      {p.crowd && options('crowd', 'Público', 'Mira cuánto tapa la gente que tienes adelante', ICONS.crowd, CROWD, p.crowd, p.onCrowd)}
+      {options('crowd', 'Público', 'Mira cuánto tapa la gente que tienes adelante', ICONS.crowd, CROWD, p.crowd, p.onCrowd)}
       {p.roofed
         ? item('day', 'Luces', p.day ? 'Apaga las luces de la sala' : 'Enciende las luces de la sala', ICONS.bulb, p.onDay, { active: p.day })
         : item('day', p.day ? 'Noche' : 'Día', p.day ? 'Mira el recinto de noche' : 'Mira el recinto de día', p.day ? ICONS.moon : ICONS.sun, p.onDay)}

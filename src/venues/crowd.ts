@@ -6,7 +6,7 @@ export type CrowdMode = 'off' | 'people' | 'phones'
 
 export interface Person {
   x: number
-  /** Piso bajo la persona. */
+  /** Piso bajo la persona; sentada, `SEAT_HEIGHT` bajo su asiento. */
   y: number
   z: number
   yaw: number
@@ -25,6 +25,8 @@ const HEIGHTS = [
   { mean: 1.77, sd: 0.07 },
   { mean: 1.64, sd: 0.065 },
 ]
+/** Altura del asiento de una butaca. */
+export const SEAT_HEIGHT = 0.45
 /** Distancia entre personas de pie, en metros: 2,5 personas por m² (supuesta). */
 const STANDING_PITCH = 0.63
 /** Parte del público con el celular en alto (supuesta). */
@@ -51,16 +53,20 @@ export function crowdOf(venue: Venue, seats: Seat[]): Person[] {
     return { x, y, z, yaw: yaw + (rnd() - 0.5) * 0.3, height, seated, phone: rnd() < PHONE_SHARE, tint: rnd() }
   }
 
+  // En las gradas la gente se sienta sobre el piso de la fila, con los pies en la grada de abajo
+  const base = (s: Seat) => (s.bench ? s.floorY - SEAT_HEIGHT : s.floorY)
   // En Movilidad Reducida hay una persona sentada por posición
   const reduced = (id: string) => id === 'movilidad-reducida'
-  const people = seats.filter((s) => !s.standing || reduced(s.sectorId)).map((s) => person(s.x, s.floorY, s.z, s.yaw, true))
+  const people = seats.filter((s) => !s.standing || reduced(s.sectorId)).map((s) => person(s.x, base(s), s.z, s.yaw, true))
 
   const outline = pistaOutline(venue)
   const xs = outline.map(([x]) => x), zs = outline.map(([, z]) => z)
   for (const sector of venue.sectors) {
     if (sector.kind !== 'floor' || reduced(sector.id)) continue
-    for (let z = Math.min(...zs); z <= Math.max(...zs); z += STANDING_PITCH) {
-      for (let x = Math.min(...xs); x <= Math.max(...xs); x += STANDING_PITCH) {
+    const x0 = Math.max(Math.min(...xs), sector.xFrom ?? -Infinity), x1 = Math.min(Math.max(...xs), sector.xTo ?? Infinity)
+    const z0 = Math.max(Math.min(...zs), sector.zFrom ?? -Infinity), z1 = Math.min(Math.max(...zs), sector.zTo ?? Infinity)
+    for (let z = z0; z <= z1; z += STANDING_PITCH) {
+      for (let x = x0; x <= x1; x += STANDING_PITCH) {
         const px = x + (rnd() - 0.5) * 0.24, pz = z + (rnd() - 0.5) * 0.24
         if (walkable(venue, sector, px, pz)) people.push(person(px, 0, pz, Math.atan2(-(0 - px), -(stageZ - pz)), false))
       }
